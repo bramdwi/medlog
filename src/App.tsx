@@ -913,6 +913,7 @@ export default function App() {
           <TodaySchedule
             scheduledItems={todayScheduledItems}
             medications={medications}
+            schedules={schedules}
             profiles={profiles}
             categories={categories}
             activeProfileId={activeProfileId}
