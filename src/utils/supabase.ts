@@ -29,7 +29,7 @@ export function loadSupabaseConfig(): SupabaseConfig {
   }
 
   return {
-    url: (import.meta as any).env?.VITE_SUPABASE_URL || '',
+    url: (import.meta as any).env?.VITE_SUPABASE_URL || 'https://xnfqxohqwxrffawlvato.supabase.co',
     anonKey: (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '',
   };
 }
