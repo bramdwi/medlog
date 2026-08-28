@@ -28,9 +28,10 @@ export function loadSupabaseConfig(): SupabaseConfig {
     // fallback
   }
 
+  const env = (import.meta as any).env || {};
   return {
-    url: (import.meta as any).env?.VITE_SUPABASE_URL || 'https://xnfqxohqwxrffawlvato.supabase.co',
-    anonKey: (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '',
+    url: env.VITE_SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL || 'https://xnfqxohqwxrffawlvato.supabase.co',
+    anonKey: env.VITE_SUPABASE_ANON_KEY || env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_KaaaHTRWR7rYxL0xB2xm7A_-uqzjs-Z',
   };
 }
 
