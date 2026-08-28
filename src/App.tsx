@@ -44,7 +44,13 @@ import {
   triggerConfetti 
 } from './utils/helpers';
 import { sound } from './utils/audio';
-import { sendMedicationNotification } from './utils/notification';
+import { 
+  sendMedicationNotification, 
+  syncSchedulesToServiceWorker,
+  getNotificationPermission,
+  requestNotificationPermission
+} from './utils/notification';
+import { Bell } from 'lucide-react';
 import { 
   uploadFamilyData, 
   downloadFamilyDataByCode, 
@@ -74,6 +80,23 @@ export default function App() {
   const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>(() => loadFamilyGroup() ? 'synced' : 'offline');
   const [isFamilyConnectModalOpen, setIsFamilyConnectModalOpen] = useState(false);
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
+  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>('default');
+
+  useEffect(() => {
+    setNotificationPermission(getNotificationPermission());
+  }, []);
+
+  const handleEnableNotifications = async () => {
+    const perm = await requestNotificationPermission();
+    setNotificationPermission(perm);
+    if (perm === 'granted') {
+      sound.playSuccessChime();
+      sendMedicationNotification({
+        title: 'Notifikasi MedLog Aktif!',
+        body: 'Pengingat otomatis akan muncul di layar kunci HP Anda tepat waktu.',
+      });
+    }
+  };
 
   // Profiles & Categories state
   const [profiles, setProfiles] = useState<UserProfile[]>(() => loadProfiles());
@@ -372,6 +395,26 @@ export default function App() {
     const interval = setInterval(checkReminders, 20000);
     return () => clearInterval(interval);
   }, [todayScheduledItems, todayStr, notifiedSlots, settings, profiles]);
+
+  // Synchronize scheduled doses to Background Service Worker for Lock-Screen wakeups
+  useEffect(() => {
+    const pendingReminders = todayScheduledItems
+      .filter(i => i.status === 'pending')
+      .map(i => {
+        const memberProfile = profiles.find(p => p.id === i.medication.profileId);
+        const memberPrefix = memberProfile ? `[${memberProfile.name}] ` : '';
+        return {
+          id: `${todayStr}-${i.schedule.id}-${i.scheduledTime}`,
+          time: i.scheduledTime,
+          date: todayStr,
+          title: `Waktunya Minum Obat: ${memberPrefix}${i.medication.name}`,
+          body: `Dosis: ${i.schedule.doseQuantity}x (${i.medication.dosage}) - ${i.scheduledTime} WIB. Ketuk untuk konfirmasi minum obat.`,
+          medicationName: i.medication.name,
+        };
+      });
+
+    syncSchedulesToServiceWorker(pendingReminders);
+  }, [todayScheduledItems, profiles, todayStr]);
 
   // Take Scheduled Dose Handler
   const handleTakeDose = useCallback((item: ScheduledDoseItem) => {
@@ -827,6 +870,34 @@ export default function App() {
         onOpenFamilyConnectModal={() => setIsFamilyConnectModalOpen(true)}
         onOpenInstallModal={() => setIsInstallModalOpen(true)}
       />
+
+      {/* Background Notification Activation Call-to-Action */}
+      {notificationPermission !== 'granted' && (
+        <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 text-white px-3.5 sm:px-6 py-2.5 shadow-xs border-b border-blue-500/30">
+          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+            <div className="flex items-center gap-2.5">
+              <span className="p-1.5 rounded-xl bg-white/20 shrink-0">
+                <Bell className="w-4 h-4 text-white animate-bounce" />
+              </span>
+              <div>
+                <p className="font-bold text-white text-xs sm:text-sm">
+                  Aktifkan Notifikasi Alarm di Layar Kunci HP
+                </p>
+                <p className="text-blue-100 text-[11px]">
+                  HP Anda akan otomatis bergetar & bersuara saat jadwal minum obat tiba meski layar mati.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleEnableNotifications}
+              className="self-start sm:self-center px-3.5 py-1.5 bg-white hover:bg-blue-50 active:scale-95 text-blue-800 rounded-xl text-xs font-extrabold shadow-sm transition-all cursor-pointer shrink-0"
+            >
+              Izinkan Sekarang
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Low Stock Urgent Notification Banner */}
       <StockAlertBanner

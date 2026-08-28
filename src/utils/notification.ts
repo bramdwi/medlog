@@ -1,5 +1,14 @@
 // Mobile & Desktop System Notification Service (Service Worker & Push API)
 
+export interface ScheduledReminderPayload {
+  id: string;
+  time: string; // "HH:mm" e.g. "08:00"
+  date: string; // "YYYY-MM-DD"
+  title: string;
+  body: string;
+  medicationName: string;
+}
+
 export async function requestNotificationPermission(): Promise<NotificationPermission> {
   if (typeof window === 'undefined' || !('Notification' in window)) {
     return 'denied';
@@ -17,6 +26,54 @@ export function getNotificationPermission(): NotificationPermission {
     return 'denied';
   }
   return Notification.permission;
+}
+
+/**
+ * Sends scheduled reminder items to the Background Service Worker
+ * so notifications fire on time even if the app tab is inactive or screen is locked.
+ */
+export async function syncSchedulesToServiceWorker(reminders: ScheduledReminderPayload[]) {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
+    return;
+  }
+
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    
+    // Post to active controller
+    if (navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage({
+        type: 'SCHEDULE_REMINDERS',
+        reminders,
+      });
+    }
+
+    // Also post to active registration
+    if (registration.active) {
+      registration.active.postMessage({
+        type: 'SCHEDULE_REMINDERS',
+        reminders,
+      });
+    }
+
+    // Try registering Periodic Background Sync if browser supports it
+    if ('periodicSync' in registration) {
+      try {
+        const status = await (navigator as any).permissions.query({
+          name: 'periodic-background-sync',
+        });
+        if (status.state === 'granted') {
+          await (registration as any).periodicSync.register('check-med-schedules', {
+            minInterval: 15 * 60 * 1000, // 15 minutes
+          });
+        }
+      } catch {
+        // Periodic sync not permitted, fallback to SW timeouts
+      }
+    }
+  } catch (err) {
+    console.warn('Failed to sync schedules to service worker:', err);
+  }
 }
 
 export async function sendMedicationNotification(options: {
@@ -45,7 +102,7 @@ export async function sendMedicationNotification(options: {
           icon: '/pwa-icon.svg',
           badge: '/pwa-icon.svg',
           tag: options.tag || `med-dose-${Date.now()}`,
-          vibrate: [300, 100, 300, 100, 400],
+          vibrate: [400, 200, 400, 200, 600],
           requireInteraction: options.requireInteraction ?? true,
           data: {
             url: '/',
