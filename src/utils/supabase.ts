@@ -73,11 +73,15 @@ export function initSupabaseClient(): SupabaseClient | null {
 }
 
 /**
- * Generate a unique, readable family invite code like MED-7482
+ * Generate a strong, readable family invite code suggestion like FAM-8K92
  */
 export function generateFamilyInviteCode(): string {
-  const randomNum = Math.floor(1000 + Math.random() * 9000);
-  return `MED-${randomNum}`;
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let result = '';
+  for (let i = 0; i < 6; i++) {
+    result += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return result;
 }
 
 /**

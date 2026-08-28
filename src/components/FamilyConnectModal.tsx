@@ -13,7 +13,10 @@ import {
   LogOut, 
   Settings2,
   ExternalLink,
-  MessageCircle
+  MessageCircle,
+  KeyRound,
+  Sparkles,
+  Lock
 } from 'lucide-react';
 import { FamilyGroup, CloudSyncStatus, UserProfile } from '../types';
 import { 
@@ -50,6 +53,7 @@ export const FamilyConnectModal: React.FC<FamilyConnectModalProps> = ({
   
   // Create Form State
   const [newFamilyName, setNewFamilyName] = useState('');
+  const [customInviteCode, setCustomInviteCode] = useState(() => generateFamilyInviteCode());
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -72,8 +76,12 @@ export const FamilyConnectModal: React.FC<FamilyConnectModalProps> = ({
   };
 
   const handleShareWhatsApp = (code: string, name: string) => {
-    const text = `Halo! Ayo terhubung di aplikasi MedLog untuk saling memantau dan mengingatkan jadwal minum obat keluarga *${name}*.\n\nKode Undangan: *${code}*\n\nBuka MedLog lalu pilih "Gabung Grup Keluarga" dan masukkan kode di atas.`;
+    const text = `Halo! Ayo terhubung di aplikasi MedLog untuk saling memantau dan mengingatkan jadwal minum obat keluarga *${name}*.\n\nKode / Password Gabung: *${code}*\n\nBuka MedLog lalu pilih "Gabung dengan Kode" dan masukkan kode di atas.`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+  };
+
+  const handleRandomizeCode = () => {
+    setCustomInviteCode(generateFamilyInviteCode());
   };
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
@@ -82,12 +90,16 @@ export const FamilyConnectModal: React.FC<FamilyConnectModalProps> = ({
       setErrorMsg('Nama grup keluarga wajib diisi.');
       return;
     }
+    const cleanCode = customInviteCode.trim().toUpperCase();
+    if (!cleanCode || cleanCode.length < 4) {
+      setErrorMsg('Kode gabung minimal harus 4 karakter (angka, huruf, atau kombinasinya).');
+      return;
+    }
     setIsSubmitting(true);
     setErrorMsg(null);
 
     try {
-      const code = generateFamilyInviteCode();
-      await onCreateFamily(newFamilyName.trim(), code);
+      await onCreateFamily(newFamilyName.trim(), cleanCode);
       setIsSubmitting(false);
     } catch (err: any) {
       setErrorMsg(err?.message || 'Gagal membuat grup keluarga.');
@@ -99,7 +111,7 @@ export const FamilyConnectModal: React.FC<FamilyConnectModalProps> = ({
     e.preventDefault();
     const formattedCode = joinCode.trim().toUpperCase();
     if (!formattedCode) {
-      setErrorMsg('Kode undangan wajib diisi.');
+      setErrorMsg('Kode gabung wajib diisi.');
       return;
     }
     setIsSubmitting(true);
@@ -108,7 +120,7 @@ export const FamilyConnectModal: React.FC<FamilyConnectModalProps> = ({
     try {
       const success = await onJoinFamily(formattedCode);
       if (!success) {
-        setErrorMsg('Kode undangan tidak ditemukan atau data belum disinkronkan.');
+        setErrorMsg('Kode gabung tidak ditemukan atau data belum disinkronkan. Pastikan kode yang Anda masukkan sama persis dengan yang dibuat oleh keluarga Anda.');
       }
       setIsSubmitting(false);
     } catch (err: any) {
@@ -299,7 +311,7 @@ export const FamilyConnectModal: React.FC<FamilyConnectModalProps> = ({
 
             {activeTab === 'create' ? (
               /* Create Form */
-              <form onSubmit={handleCreateSubmit} className="space-y-3.5">
+              <form onSubmit={handleCreateSubmit} className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     Nama Grup Keluarga <span className="text-red-500">*</span>
@@ -312,8 +324,37 @@ export const FamilyConnectModal: React.FC<FamilyConnectModalProps> = ({
                     placeholder="Contoh: Keluarga Santoso, Rumah Bahagia..."
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-hidden bg-white"
                   />
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    Data obat dan anggota saat ini akan otomatis diunggah ke grup keluarga baru.
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-bold text-slate-700">
+                      Tentukan Kode / Password Gabung <span className="text-red-500">*</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleRandomizeCode}
+                      className="text-[11px] text-blue-600 hover:text-blue-800 font-bold flex items-center gap-1"
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      <span>Acak Kode</span>
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                      <KeyRound className="w-4 h-4" />
+                    </div>
+                    <input
+                      type="text"
+                      required
+                      value={customInviteCode}
+                      onChange={(e) => setCustomInviteCode(e.target.value)}
+                      placeholder="Contoh: 123456, KELUARGA-BUDI, SEHAT99..."
+                      className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono font-bold uppercase focus:ring-2 focus:ring-blue-500 focus:outline-hidden bg-white"
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
+                    Bebas buat kode unik Anda sendiri (angka, huruf, atau kombinasinya). Kode ini akan menjadi password rahasia untuk menghubungkan HP anggota keluarga.
                   </p>
                 </div>
 
@@ -323,26 +364,31 @@ export const FamilyConnectModal: React.FC<FamilyConnectModalProps> = ({
                   className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl text-xs font-bold shadow-xs transition-colors flex items-center justify-center gap-1.5"
                 >
                   <Cloud className="w-4 h-4" />
-                  <span>{isSubmitting ? 'Membuat Grup...' : 'Buat Grup & Dapatkan Kode'}</span>
+                  <span>{isSubmitting ? 'Membuat Grup...' : 'Buat Grup & Aktifkan Kode'}</span>
                 </button>
               </form>
             ) : (
               /* Join Form */
-              <form onSubmit={handleJoinSubmit} className="space-y-3.5">
+              <form onSubmit={handleJoinSubmit} className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Masukkan Kode Undangan Keluarga <span className="text-red-500">*</span>
+                    Masukkan Kode / Password Keluarga <span className="text-red-500">*</span>
                   </label>
-                  <input
-                    type="text"
-                    required
-                    value={joinCode}
-                    onChange={(e) => setJoinCode(e.target.value)}
-                    placeholder="Contoh: MED-7890"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono font-bold uppercase focus:ring-2 focus:ring-blue-500 focus:outline-hidden bg-white"
-                  />
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    Minta kode 6 digit dari anggota keluarga yang sudah membuat grup di HP mereka.
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                      <Lock className="w-4 h-4" />
+                    </div>
+                    <input
+                      type="text"
+                      required
+                      value={joinCode}
+                      onChange={(e) => setJoinCode(e.target.value)}
+                      placeholder="Contoh: 123456 atau KELUARGA-BUDI..."
+                      className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono font-bold uppercase focus:ring-2 focus:ring-blue-500 focus:outline-hidden bg-white"
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
+                    Masukkan kode rahasia yang telah ditentukan oleh pembuat grup keluarga Anda di HP mereka.
                   </p>
                 </div>
 
