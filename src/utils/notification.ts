@@ -1,7 +1,7 @@
-// Browser Notification Service
+// Mobile & Desktop System Notification Service (Service Worker & Push API)
 
 export async function requestNotificationPermission(): Promise<NotificationPermission> {
-  if (!('Notification' in window)) {
+  if (typeof window === 'undefined' || !('Notification' in window)) {
     return 'denied';
   }
   try {
@@ -13,29 +13,64 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
 }
 
 export function getNotificationPermission(): NotificationPermission {
-  if (!('Notification' in window)) {
+  if (typeof window === 'undefined' || !('Notification' in window)) {
     return 'denied';
   }
   return Notification.permission;
 }
 
-export function sendMedicationNotification(options: {
+export async function sendMedicationNotification(options: {
   title: string;
   body: string;
   tag?: string;
   medicationName?: string;
-}) {
-  if (!('Notification' in window) || Notification.permission !== 'granted') {
-    return null;
+  requireInteraction?: boolean;
+}): Promise<boolean> {
+  if (typeof window === 'undefined' || !('Notification' in window)) {
+    return false;
   }
 
+  const permission = Notification.permission;
+  if (permission !== 'granted') {
+    return false;
+  }
+
+  // 1. Mobile Service Worker Notification (Works on Android Lock Screen, iOS PWA Home Screen, and Desktop)
+  if ('serviceWorker' in navigator) {
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      if (registration && registration.showNotification) {
+        await registration.showNotification(options.title, {
+          body: options.body,
+          icon: '/pwa-icon.svg',
+          badge: '/pwa-icon.svg',
+          tag: options.tag || `med-dose-${Date.now()}`,
+          vibrate: [300, 100, 300, 100, 400],
+          requireInteraction: options.requireInteraction ?? true,
+          data: {
+            url: '/',
+            medicationName: options.medicationName,
+            time: new Date().toISOString(),
+          },
+          actions: [
+            { action: 'open', title: 'Buka MedLog' }
+          ]
+        } as any);
+        return true;
+      }
+    } catch (swErr) {
+      console.warn('ServiceWorker showNotification failed, trying browser constructor:', swErr);
+    }
+  }
+
+  // 2. Fallback for Desktop browsers without active Service Worker
   try {
     const notif = new Notification(options.title, {
       body: options.body,
-      icon: '/favicon.ico',
+      icon: '/pwa-icon.svg',
       tag: options.tag || 'med-reminder',
-      badge: '/favicon.ico',
-      requireInteraction: true,
+      badge: '/pwa-icon.svg',
+      requireInteraction: options.requireInteraction ?? true,
     });
 
     notif.onclick = () => {
@@ -43,9 +78,9 @@ export function sendMedicationNotification(options: {
       notif.close();
     };
 
-    return notif;
+    return true;
   } catch (e) {
     console.error('Failed to trigger browser notification:', e);
-    return null;
+    return false;
   }
 }

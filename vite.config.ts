@@ -37,6 +37,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          importScripts: ['/sw-notifications.js'],
           globPatterns: ['**/*.{js,css,html,svg,png,ico,txt}'],
           runtimeCaching: [
             {
