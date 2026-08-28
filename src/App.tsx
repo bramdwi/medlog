@@ -71,10 +71,6 @@ export default function App() {
   const [isFamilyConnectModalOpen, setIsFamilyConnectModalOpen] = useState(false);
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
 
-  // Sync ref to prevent infinite echo loops
-  const isIncomingSyncRef = React.useRef(false);
-  const uploadTimeoutRef = React.useRef<any>(null);
-
   // Profiles & Categories state
   const [profiles, setProfiles] = useState<UserProfile[]>(() => loadProfiles());
   const [activeProfileId, setActiveProfileId] = useState<string>(() => loadActiveProfileId());
@@ -101,7 +97,6 @@ export default function App() {
   // Helper to apply incoming cloud state
   const applyCloudData = useCallback((fresh: FamilySyncData) => {
     if (!fresh) return;
-    isIncomingSyncRef.current = true;
     if (fresh.profiles && fresh.profiles.length > 0) setProfiles(fresh.profiles);
     if (fresh.categories && fresh.categories.length > 0) setCategories(fresh.categories);
     if (fresh.medications) setMedications(fresh.medications);
@@ -111,7 +106,7 @@ export default function App() {
     setSyncStatus('synced');
   }, []);
 
-  // Synchronize state changes to localStorage and Auto-Upload to Cloud
+  // Synchronize state changes to localStorage
   useEffect(() => {
     saveProfiles(profiles);
   }, [profiles]);
@@ -148,80 +143,58 @@ export default function App() {
     saveFamilyGroup(familyGroup);
   }, [familyGroup]);
 
-  // Continuous Auto-Sync effect whenever data changes
-  useEffect(() => {
+  // Action-Driven Cloud Sync Helper (only triggers when explicit user actions occur)
+  const syncToCloud = useCallback(async (overrides?: Partial<FamilySyncData>) => {
     if (!familyGroup) return;
 
-    if (isIncomingSyncRef.current) {
-      isIncomingSyncRef.current = false;
-      return;
-    }
-
-    if (uploadTimeoutRef.current) {
-      clearTimeout(uploadTimeoutRef.current);
-    }
-
-    uploadTimeoutRef.current = setTimeout(async () => {
-      setSyncStatus('syncing');
-      const payload: FamilySyncData = {
-        familyGroup,
-        profiles,
-        categories,
-        medications,
-        schedules,
-        logs,
-        stockTransactions,
-        updatedAt: new Date().toISOString(),
-      };
-
-      try {
-        await uploadFamilyData(payload);
-        broadcastFamilyEvent(familyGroup.inviteCode, 'family_update', { data: payload });
-        setSyncStatus('synced');
-      } catch (err) {
-        console.warn('Auto-sync error:', err);
-        setSyncStatus('error');
-      }
-    }, 500);
-
-    return () => {
-      if (uploadTimeoutRef.current) clearTimeout(uploadTimeoutRef.current);
+    setSyncStatus('syncing');
+    const payload: FamilySyncData = {
+      familyGroup,
+      profiles: overrides?.profiles ?? profiles,
+      categories: overrides?.categories ?? categories,
+      medications: overrides?.medications ?? medications,
+      schedules: overrides?.schedules ?? schedules,
+      logs: overrides?.logs ?? logs,
+      stockTransactions: overrides?.stockTransactions ?? stockTransactions,
+      updatedAt: new Date().toISOString(),
     };
-  }, [profiles, categories, medications, schedules, logs, stockTransactions, familyGroup]);
 
-  // Realtime Subscription & Initial Fetch on Mount
+    try {
+      await uploadFamilyData(payload);
+      broadcastFamilyEvent(familyGroup.inviteCode, 'family_update', { data: payload });
+      setSyncStatus('synced');
+    } catch (err) {
+      console.warn('Action sync error:', err);
+      setSyncStatus('error');
+    }
+  }, [familyGroup, profiles, categories, medications, schedules, logs, stockTransactions]);
+
+  // Realtime Subscription & Initial Fetch on Mount (No polling intervals!)
   useEffect(() => {
     if (!familyGroup) {
       setSyncStatus('offline');
       return;
     }
 
-    // 1. Fetch fresh data immediately when loading app
+    // 1. Fetch fresh data once when opening the app
     downloadFamilyDataByCode(familyGroup.inviteCode)
       .then(fresh => {
         if (fresh) applyCloudData(fresh);
       })
       .catch(e => console.warn('Initial cloud sync fetch failed:', e));
 
-    // 2. Realtime WebSocket listener
+    // 2. Realtime WebSocket listener: only updates when an event is received from other devices
     const unsubscribe = subscribeToFamilyUpdates(familyGroup.inviteCode, (fresh) => {
-      applyCloudData(fresh);
-    });
-
-    // 3. Heartbeat polling every 10 seconds for ultra reliability on mobile
-    const heartbeat = setInterval(() => {
-      if (typeof document !== 'undefined' && !document.hidden) {
-        downloadFamilyDataByCode(familyGroup.inviteCode).then(fresh => {
-          if (fresh) applyCloudData(fresh);
-        });
+      // If user is currently typing in a modal, don't interrupt active modal
+      if (!isAddModalOpen && !isCategoryModalOpen && !isProfileModalOpen) {
+        applyCloudData(fresh);
       }
-    }, 10000);
+    });
 
     return () => {
       unsubscribe();
-      clearInterval(heartbeat);
     };
-  }, [familyGroup?.inviteCode, applyCloudData]);
+  }, [familyGroup?.inviteCode, applyCloudData, isAddModalOpen, isCategoryModalOpen, isProfileModalOpen]);
 
   // Family Group Cloud Actions
   const handleCreateFamily = async (familyName: string, inviteCode: string) => {
@@ -283,7 +256,6 @@ export default function App() {
     if (cloudData) {
       applyCloudData(cloudData);
     } else {
-      // If not yet present, upload local data
       await uploadFamilyData({
         familyGroup,
         profiles,
@@ -410,25 +382,24 @@ export default function App() {
       loggedAt: nowISO,
     };
 
-    setLogs(prev => {
-      // Remove any existing pending/old log for this specific slot
-      const filtered = prev.filter(
+    const updatedLogs = [
+      newLog,
+      ...logs.filter(
         l => !(l.medicationId === item.medication.id && l.scheduledDate === item.scheduledDate && l.scheduledTime === item.scheduledTime)
-      );
-      return [newLog, ...filtered];
-    });
+      )
+    ];
+    setLogs(updatedLogs);
 
     // 2. Decrement medication stock
     let updatedStock = item.medication.currentStock;
-    setMedications(prev =>
-      prev.map(m => {
-        if (m.id === item.medication.id) {
-          updatedStock = Math.max(0, m.currentStock - qtyToDeduct);
-          return { ...m, currentStock: updatedStock };
-        }
-        return m;
-      })
-    );
+    const updatedMeds = medications.map(m => {
+      if (m.id === item.medication.id) {
+        updatedStock = Math.max(0, m.currentStock - qtyToDeduct);
+        return { ...m, currentStock: updatedStock };
+      }
+      return m;
+    });
+    setMedications(updatedMeds);
 
     // 3. Record stock transaction
     const newTx: StockTransaction = {
@@ -440,21 +411,22 @@ export default function App() {
       remainingStock: updatedStock,
       note: `Konsumsi dosis pukul ${item.scheduledTime} WIB`,
     };
-    setStockTransactions(prev => [newTx, ...prev]);
+    const updatedTxList = [newTx, ...stockTransactions];
+    setStockTransactions(updatedTxList);
 
-    // 4. Effects: sound & confetti & family sync broadcast
+    // 4. Effects
     if (settings.soundEnabled) {
       sound.playSuccessChime();
     }
     triggerConfetti();
 
-    if (familyGroup) {
-      broadcastFamilyEvent(familyGroup.inviteCode, 'dose_taken', {
-        profileId: item.medication.profileId,
-        medicationName: item.medication.name,
-      });
-    }
-  }, [activeProfileId, settings.soundEnabled, familyGroup]);
+    // 5. Cloud Sync only on this explicit action
+    syncToCloud({
+      logs: updatedLogs,
+      medications: updatedMeds,
+      stockTransactions: updatedTxList,
+    });
+  }, [activeProfileId, settings.soundEnabled, logs, medications, stockTransactions, syncToCloud]);
 
   // Skip Scheduled Dose Handler
   const handleSkipDose = useCallback((item: ScheduledDoseItem, reason: string) => {
@@ -472,37 +444,34 @@ export default function App() {
       loggedAt: nowISO,
     };
 
-    setLogs(prev => {
-      const filtered = prev.filter(
+    const updatedLogs = [
+      newLog,
+      ...logs.filter(
         l => !(l.medicationId === item.medication.id && l.scheduledDate === item.scheduledDate && l.scheduledTime === item.scheduledTime)
-      );
-      return [newLog, ...filtered];
-    });
+      )
+    ];
+    setLogs(updatedLogs);
 
-    if (familyGroup) {
-      broadcastFamilyEvent(familyGroup.inviteCode, 'dose_skipped', {
-        profileId: item.medication.profileId,
-        medicationName: item.medication.name,
-        reason,
-      });
-    }
-  }, [activeProfileId, familyGroup]);
+    syncToCloud({ logs: updatedLogs });
+  }, [activeProfileId, logs, syncToCloud]);
 
   // Reset dose status back to pending
   const handleResetDose = useCallback((item: ScheduledDoseItem) => {
     if (!item.log) return;
 
+    let updatedMeds = medications;
+    let updatedTxList = stockTransactions;
+
     // If it was taken, restore the consumed stock
     if (item.log.status === 'taken' && item.log.quantityTaken > 0) {
       const restoredQty = item.log.quantityTaken;
-      setMedications(prev =>
-        prev.map(m => {
-          if (m.id === item.medication.id) {
-            return { ...m, currentStock: m.currentStock + restoredQty };
-          }
-          return m;
-        })
-      );
+      updatedMeds = medications.map(m => {
+        if (m.id === item.medication.id) {
+          return { ...m, currentStock: m.currentStock + restoredQty };
+        }
+        return m;
+      });
+      setMedications(updatedMeds);
 
       const restoreTx: StockTransaction = {
         id: `tx-res-${Date.now()}`,
@@ -513,12 +482,20 @@ export default function App() {
         remainingStock: item.medication.currentStock + restoredQty,
         note: `Pembatalan status minum obat (${item.scheduledTime} WIB)`,
       };
-      setStockTransactions(prev => [restoreTx, ...prev]);
+      updatedTxList = [restoreTx, ...stockTransactions];
+      setStockTransactions(updatedTxList);
     }
 
     // Remove log entry
-    setLogs(prev => prev.filter(l => l.id !== item.log!.id));
-  }, []);
+    const updatedLogs = logs.filter(l => l.id !== item.log!.id);
+    setLogs(updatedLogs);
+
+    syncToCloud({
+      logs: updatedLogs,
+      medications: updatedMeds,
+      stockTransactions: updatedTxList,
+    });
+  }, [medications, stockTransactions, logs, syncToCloud]);
 
   // Unscheduled (PRN) dose intake
   const handleTakeUnscheduledDose = useCallback((medId: string, quantity: number, note: string) => {
@@ -540,12 +517,12 @@ export default function App() {
       quantityTaken: quantity,
       loggedAt: nowISO,
     };
-    setLogs(prev => [newLog, ...prev]);
+    const updatedLogs = [newLog, ...logs];
+    setLogs(updatedLogs);
 
     const updatedStock = Math.max(0, targetMed.currentStock - quantity);
-    setMedications(prev =>
-      prev.map(m => (m.id === medId ? { ...m, currentStock: updatedStock } : m))
-    );
+    const updatedMeds = medications.map(m => (m.id === medId ? { ...m, currentStock: updatedStock } : m));
+    setMedications(updatedMeds);
 
     const newTx: StockTransaction = {
       id: `tx-prn-${Date.now()}`,
@@ -556,28 +533,34 @@ export default function App() {
       remainingStock: updatedStock,
       note: note || 'Konsumsi obat ekstra (PRN)',
     };
-    setStockTransactions(prev => [newTx, ...prev]);
+    const updatedTxList = [newTx, ...stockTransactions];
+    setStockTransactions(updatedTxList);
 
     if (settings.soundEnabled) {
       sound.playSuccessChime();
     }
     triggerConfetti();
-  }, [medications, todayStr, activeProfileId, settings.soundEnabled]);
+
+    syncToCloud({
+      logs: updatedLogs,
+      medications: updatedMeds,
+      stockTransactions: updatedTxList,
+    });
+  }, [medications, todayStr, activeProfileId, logs, stockTransactions, settings.soundEnabled, syncToCloud]);
 
   // Refill Stock Action
   const handleRefillStock = useCallback((medId: string, amount: number, note?: string) => {
     const nowISO = new Date().toISOString();
     let newStock = 0;
 
-    setMedications(prev =>
-      prev.map(m => {
-        if (m.id === medId) {
-          newStock = m.currentStock + amount;
-          return { ...m, currentStock: newStock };
-        }
-        return m;
-      })
-    );
+    const updatedMeds = medications.map(m => {
+      if (m.id === medId) {
+        newStock = m.currentStock + amount;
+        return { ...m, currentStock: newStock };
+      }
+      return m;
+    });
+    setMedications(updatedMeds);
 
     const newTx: StockTransaction = {
       id: `tx-refill-${Date.now()}`,
@@ -588,12 +571,18 @@ export default function App() {
       remainingStock: newStock,
       note: note || `Isi ulang stok +${amount}`,
     };
-    setStockTransactions(prev => [newTx, ...prev]);
+    const updatedTxList = [newTx, ...stockTransactions];
+    setStockTransactions(updatedTxList);
 
     if (settings.soundEnabled) {
       sound.playSuccessChime();
     }
-  }, [settings.soundEnabled]);
+
+    syncToCloud({
+      medications: updatedMeds,
+      stockTransactions: updatedTxList,
+    });
+  }, [medications, stockTransactions, settings.soundEnabled, syncToCloud]);
 
   // Save Medication & Schedules
   const handleSaveMedication = useCallback((
@@ -601,6 +590,9 @@ export default function App() {
     schedulesData: Array<{ time: string; label: string; quantity: number }>
   ) => {
     const nowISO = new Date().toISOString();
+    let updatedMedList = [...medications];
+    let updatedScheduleList = [...schedules];
+    let updatedTxList = [...stockTransactions];
 
     if (editingMedication) {
       // Edit existing
@@ -611,7 +603,7 @@ export default function App() {
         categoryId: medData.categoryId || editingMedication.categoryId,
       } as Medication;
 
-      setMedications(prev => prev.map(m => (m.id === editingMedication.id ? updatedMed : m)));
+      updatedMedList = updatedMedList.map(m => (m.id === editingMedication.id ? updatedMed : m));
 
       // Replace schedules for this medication
       const newSchedules: DoseSchedule[] = schedulesData.map((s, idx) => ({
@@ -623,10 +615,10 @@ export default function App() {
         daysOfWeek: [],
       }));
 
-      setSchedules(prev => [
-        ...prev.filter(s => s.medicationId !== editingMedication.id),
+      updatedScheduleList = [
+        ...updatedScheduleList.filter(s => s.medicationId !== editingMedication.id),
         ...newSchedules,
-      ]);
+      ];
     } else {
       // Create new
       const newId = `med-${Date.now()}`;
@@ -651,7 +643,7 @@ export default function App() {
         createdAt: nowISO,
       };
 
-      setMedications(prev => [newMed, ...prev]);
+      updatedMedList = [newMed, ...updatedMedList];
 
       // Add schedules
       const newSchedules: DoseSchedule[] = schedulesData.map((s, idx) => ({
@@ -663,7 +655,7 @@ export default function App() {
         daysOfWeek: [],
       }));
 
-      setSchedules(prev => [...prev, ...newSchedules]);
+      updatedScheduleList = [...updatedScheduleList, ...newSchedules];
 
       // Record initial stock transaction
       const initialTx: StockTransaction = {
@@ -675,37 +667,57 @@ export default function App() {
         remainingStock: newMed.currentStock,
         note: 'Stok awal pendaftaran obat',
       };
-      setStockTransactions(prev => [initialTx, ...prev]);
+      updatedTxList = [initialTx, ...updatedTxList];
     }
 
+    setMedications(updatedMedList);
+    setSchedules(updatedScheduleList);
+    setStockTransactions(updatedTxList);
     setEditingMedication(null);
     setIsAddModalOpen(false);
-  }, [editingMedication, activeProfileId, categories]);
+
+    // Sync only on this explicit action!
+    syncToCloud({
+      medications: updatedMedList,
+      schedules: updatedScheduleList,
+      stockTransactions: updatedTxList,
+    });
+  }, [editingMedication, activeProfileId, categories, medications, schedules, stockTransactions, syncToCloud]);
 
   // Delete Medication
   const handleDeleteMedication = useCallback((medId: string) => {
     if (window.confirm('Apakah Anda yakin ingin menghapus obat ini beserta jadwalnya?')) {
-      setMedications(prev => prev.filter(m => m.id !== medId));
-      setSchedules(prev => prev.filter(s => s.medicationId !== medId));
+      const updatedMeds = medications.filter(m => m.id !== medId);
+      const updatedSchedules = schedules.filter(s => s.medicationId !== medId);
+      setMedications(updatedMeds);
+      setSchedules(updatedSchedules);
+      syncToCloud({
+        medications: updatedMeds,
+        schedules: updatedSchedules,
+      });
     }
-  }, []);
+  }, [medications, schedules, syncToCloud]);
 
   // Delete Log
   const handleDeleteLog = useCallback((logId: string) => {
-    setLogs(prev => prev.filter(l => l.id !== logId));
-  }, []);
+    const updatedLogs = logs.filter(l => l.id !== logId);
+    setLogs(updatedLogs);
+    syncToCloud({ logs: updatedLogs });
+  }, [logs, syncToCloud]);
 
   // Profile CRUD handlers
   const handleSaveProfile = useCallback((savedProfile: UserProfile) => {
-    setProfiles(prev => {
-      const exists = prev.some(p => p.id === savedProfile.id);
-      if (exists) {
-        return prev.map(p => (p.id === savedProfile.id ? savedProfile : p));
-      }
-      return [...prev, savedProfile];
-    });
+    let updatedProfiles = [...profiles];
+    const exists = profiles.some(p => p.id === savedProfile.id);
+    if (exists) {
+      updatedProfiles = profiles.map(p => (p.id === savedProfile.id ? savedProfile : p));
+    } else {
+      updatedProfiles = [...profiles, savedProfile];
+    }
+    setProfiles(updatedProfiles);
     setActiveProfileId(savedProfile.id);
-  }, []);
+    syncToCloud({ profiles: updatedProfiles });
+  }, [profiles, syncToCloud]);
 
   const handleDeleteProfile = useCallback((profileId: string) => {
     if (profiles.length <= 1) {
@@ -713,34 +725,43 @@ export default function App() {
       return;
     }
     if (window.confirm('Apakah Anda yakin ingin menghapus profil ini? Semua obat terkait akan tetap tersimpan.')) {
-      setProfiles(prev => prev.filter(p => p.id !== profileId));
+      const updatedProfiles = profiles.filter(p => p.id !== profileId);
+      setProfiles(updatedProfiles);
       if (activeProfileId === profileId) {
         const remaining = profiles.filter(p => p.id !== profileId);
         if (remaining.length > 0) {
           setActiveProfileId(remaining[0].id);
         }
       }
+      syncToCloud({ profiles: updatedProfiles });
     }
-  }, [profiles, activeProfileId]);
+  }, [profiles, activeProfileId, syncToCloud]);
 
   // Category CRUD handlers
   const handleSaveCategory = useCallback((savedCategory: MedicationCategory) => {
-    setCategories(prev => {
-      const exists = prev.some(c => c.id === savedCategory.id);
-      if (exists) {
-        return prev.map(c => (c.id === savedCategory.id ? savedCategory : c));
-      }
-      return [...prev, savedCategory];
-    });
-  }, []);
+    let updatedCategories = [...categories];
+    const exists = categories.some(c => c.id === savedCategory.id);
+    if (exists) {
+      updatedCategories = categories.map(c => (c.id === savedCategory.id ? savedCategory : c));
+    } else {
+      updatedCategories = [...categories, savedCategory];
+    }
+    setCategories(updatedCategories);
+    syncToCloud({ categories: updatedCategories });
+  }, [categories, syncToCloud]);
 
   const handleDeleteCategory = useCallback((categoryId: string) => {
     if (window.confirm('Apakah Anda yakin ingin menghapus kategori ini?')) {
-      setCategories(prev => prev.filter(c => c.id !== categoryId));
-      // Reset category for medications using this category
-      setMedications(prev => prev.map(m => m.categoryId === categoryId ? { ...m, categoryId: undefined } : m));
+      const updatedCategories = categories.filter(c => c.id !== categoryId);
+      const updatedMeds = medications.map(m => m.categoryId === categoryId ? { ...m, categoryId: undefined } : m);
+      setCategories(updatedCategories);
+      setMedications(updatedMeds);
+      syncToCloud({
+        categories: updatedCategories,
+        medications: updatedMeds,
+      });
     }
-  }, []);
+  }, [categories, medications, syncToCloud]);
 
   // Manual Trigger Test Alarm
   const handleTriggerTestReminder = useCallback((item: ScheduledDoseItem) => {
