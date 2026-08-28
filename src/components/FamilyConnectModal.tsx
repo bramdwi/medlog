@@ -11,20 +11,13 @@ import {
   ArrowRight, 
   ShieldCheck, 
   LogOut, 
-  Settings2,
-  ExternalLink,
   MessageCircle,
   KeyRound,
   Sparkles,
   Lock
 } from 'lucide-react';
 import { FamilyGroup, CloudSyncStatus, UserProfile } from '../types';
-import { 
-  generateFamilyInviteCode, 
-  loadSupabaseConfig, 
-  saveSupabaseConfig, 
-  getSupabaseClient 
-} from '../utils/supabase';
+import { generateFamilyInviteCode } from '../utils/supabase';
 
 interface FamilyConnectModalProps {
   isOpen: boolean;
@@ -60,12 +53,6 @@ export const FamilyConnectModal: React.FC<FamilyConnectModalProps> = ({
 
   // Join Form State
   const [joinCode, setJoinCode] = useState('');
-
-  // Supabase Config State
-  const [showConfig, setShowConfig] = useState(false);
-  const [supabaseUrl, setSupabaseUrl] = useState(() => loadSupabaseConfig().url);
-  const [supabaseAnonKey, setSupabaseAnonKey] = useState(() => loadSupabaseConfig().anonKey);
-  const [configSaved, setConfigSaved] = useState(false);
 
   if (!isOpen) return null;
 
@@ -405,67 +392,6 @@ export const FamilyConnectModal: React.FC<FamilyConnectModalProps> = ({
 
           </div>
         )}
-
-        {/* Optional Supabase Cloud Settings Accordion */}
-        <div className="pt-2 border-t border-slate-100">
-          <button
-            type="button"
-            onClick={() => setShowConfig(!showConfig)}
-            className="text-xs text-slate-500 hover:text-slate-700 font-semibold flex items-center gap-1 w-full justify-between py-1"
-          >
-            <span className="flex items-center gap-1">
-              <Settings2 className="w-3.5 h-3.5 text-slate-400" />
-              <span>Pengaturan Server Supabase (Opsional)</span>
-            </span>
-            <span className="text-[10px] text-blue-600 font-bold">
-              {showConfig ? 'Sembunyikan' : 'Buka'}
-            </span>
-          </button>
-
-          {showConfig && (
-            <form onSubmit={handleSaveSupabaseConfig} className="mt-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs animate-in fade-in duration-100">
-              <p className="text-[11px] text-slate-500">
-                Masukkan kredensial project Supabase Anda sendiri untuk penyimpanan cloud permanen dan realtime WebSocket.
-              </p>
-              
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-0.5">SUPABASE_URL</label>
-                <input
-                  type="text"
-                  value={supabaseUrl}
-                  onChange={(e) => setSupabaseUrl(e.target.value)}
-                  placeholder="https://xyzcompany.supabase.co"
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white focus:outline-hidden focus:ring-1 focus:ring-blue-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-0.5">SUPABASE_ANON_KEY</label>
-                <input
-                  type="password"
-                  value={supabaseAnonKey}
-                  onChange={(e) => setSupabaseAnonKey(e.target.value)}
-                  placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white focus:outline-hidden focus:ring-1 focus:ring-blue-500"
-                />
-              </div>
-
-              <div className="flex items-center justify-between pt-1">
-                {configSaved ? (
-                  <span className="text-[11px] font-bold text-emerald-600 flex items-center gap-1">
-                    <Check className="w-3 h-3" /> Tersimpan & Terhubung!
-                  </span>
-                ) : <span />}
-                <button
-                  type="submit"
-                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-bold text-xs shadow-2xs"
-                >
-                  Simpan Konfigurasi
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
 
       </div>
     </div>

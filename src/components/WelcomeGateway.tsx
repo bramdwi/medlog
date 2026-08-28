@@ -6,12 +6,9 @@ import {
   KeyRound, 
   Sparkles, 
   Lock, 
-  Check, 
-  ShieldCheck, 
-  Smartphone,
-  Settings2
+  ShieldCheck
 } from 'lucide-react';
-import { generateFamilyInviteCode, loadSupabaseConfig, saveSupabaseConfig } from '../utils/supabase';
+import { generateFamilyInviteCode } from '../utils/supabase';
 import { MedLogLogo } from './MedLogLogo';
 
 interface WelcomeGatewayProps {
@@ -31,12 +28,6 @@ export const WelcomeGateway: React.FC<WelcomeGatewayProps> = ({
   const [joinCode, setJoinCode] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  // Supabase Custom Config (Optional)
-  const [showConfig, setShowConfig] = useState(false);
-  const [supabaseUrl, setSupabaseUrl] = useState(() => loadSupabaseConfig().url);
-  const [supabaseAnonKey, setSupabaseAnonKey] = useState(() => loadSupabaseConfig().anonKey);
-  const [configSaved, setConfigSaved] = useState(false);
 
   const handleRandomizeCode = () => {
     setCustomCode(generateFamilyInviteCode());
@@ -273,65 +264,6 @@ export const WelcomeGateway: React.FC<WelcomeGatewayProps> = ({
           >
             Lewati & Gunakan Mode Mandiri (Offline)
           </button>
-        </div>
-
-        {/* Optional Supabase Cloud Settings Accordion */}
-        <div className="pt-3 border-t border-slate-100">
-          <button
-            type="button"
-            onClick={() => setShowConfig(!showConfig)}
-            className="text-xs text-slate-500 hover:text-slate-700 font-semibold flex items-center gap-1 w-full justify-between py-1"
-          >
-            <span className="flex items-center gap-1">
-              <Settings2 className="w-3.5 h-3.5 text-slate-400" />
-              <span>Pengaturan Server Supabase (Opsional)</span>
-            </span>
-            <span className="text-[10px] text-blue-600 font-bold">
-              {showConfig ? 'Sembunyikan' : 'Buka'}
-            </span>
-          </button>
-
-          {showConfig && (
-            <form onSubmit={handleSaveSupabaseConfig} className="mt-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs animate-in fade-in duration-100">
-              <p className="text-[11px] text-slate-500">
-                Kredensial default sudah terkonfigurasi. Anda dapat mengubahnya ke project Supabase Anda sendiri jika diinginkan.
-              </p>
-              
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-0.5">SUPABASE_URL</label>
-                <input
-                  type="text"
-                  value={supabaseUrl}
-                  onChange={(e) => setSupabaseUrl(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-mono bg-white focus:outline-hidden"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-0.5">SUPABASE_ANON_KEY</label>
-                <input
-                  type="password"
-                  value={supabaseAnonKey}
-                  onChange={(e) => setSupabaseAnonKey(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-mono bg-white focus:outline-hidden"
-                />
-              </div>
-
-              <div className="flex items-center justify-between pt-1">
-                {configSaved && (
-                  <span className="text-[11px] text-emerald-600 font-bold flex items-center gap-1">
-                    <Check className="w-3 h-3" /> Tersimpan!
-                  </span>
-                )}
-                <button
-                  type="submit"
-                  className="ml-auto px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-[11px] font-bold transition-colors"
-                >
-                  Simpan Konfigurasi
-                </button>
-              </div>
-            </form>
-          )}
         </div>
 
       </div>
