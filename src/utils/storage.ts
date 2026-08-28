@@ -5,10 +5,12 @@ import {
   DoseSchedule, 
   DoseLog, 
   StockTransaction, 
-  NotificationSettings 
+  NotificationSettings,
+  FamilyGroup 
 } from '../types';
 
 const STORAGE_KEYS = {
+  FAMILY_GROUP: 'meditrack_family_group_v2',
   PROFILES: 'meditrack_profiles_v2',
   ACTIVE_PROFILE_ID: 'meditrack_active_profile_id_v2',
   CATEGORIES: 'meditrack_categories_v2',
@@ -97,6 +99,25 @@ export const DEFAULT_CATEGORIES: MedicationCategory[] = [
 const INITIAL_MEDICATIONS: Medication[] = [];
 
 const INITIAL_SCHEDULES: DoseSchedule[] = [];
+
+// Family Group Sync
+export function loadFamilyGroup(): FamilyGroup | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.FAMILY_GROUP);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function saveFamilyGroup(family: FamilyGroup | null) {
+  if (!family) {
+    localStorage.removeItem(STORAGE_KEYS.FAMILY_GROUP);
+  } else {
+    localStorage.setItem(STORAGE_KEYS.FAMILY_GROUP, JSON.stringify(family));
+  }
+}
 
 // User Profiles
 export function loadProfiles(): UserProfile[] {

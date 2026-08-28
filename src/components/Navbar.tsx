@@ -12,9 +12,11 @@ import {
   Tag,
   Calendar,
   Pill,
-  BarChart3
+  BarChart3,
+  Cloud,
+  Share2
 } from 'lucide-react';
-import { NotificationSettings, UserProfile } from '../types';
+import { NotificationSettings, UserProfile, FamilyGroup, CloudSyncStatus } from '../types';
 import { sound } from '../utils/audio';
 import { getNotificationPermission, requestNotificationPermission, sendMedicationNotification } from '../utils/notification';
 import { getProfileColorClasses } from '../utils/helpers';
@@ -32,6 +34,9 @@ interface NavbarProps {
   onSelectProfile: (profileId: string) => void;
   onOpenProfileModal: () => void;
   onOpenCategoryModal: () => void;
+  familyGroup: FamilyGroup | null;
+  syncStatus: CloudSyncStatus;
+  onOpenFamilyConnectModal: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -47,6 +52,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSelectProfile,
   onOpenProfileModal,
   onOpenCategoryModal,
+  familyGroup,
+  syncStatus,
+  onOpenFamilyConnectModal,
 }) => {
   const [currentTime, setCurrentTime] = useState<string>('');
   const [currentDate, setCurrentDate] = useState<string>('');
@@ -218,6 +226,24 @@ export const Navbar: React.FC<NavbarProps> = ({
                         type="button"
                         onClick={() => {
                           setIsProfileMenuOpen(false);
+                          onOpenFamilyConnectModal();
+                        }}
+                        className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold text-blue-700 bg-blue-50/70 hover:bg-blue-100/70 transition-colors text-left"
+                      >
+                        <span className="flex items-center gap-2">
+                          <Cloud className="w-4 h-4 text-blue-600" />
+                          <span>{familyGroup ? `Grup: ${familyGroup.name}` : 'Hubungkan Akun Keluarga'}</span>
+                        </span>
+                        {familyGroup && (
+                          <span className="text-[10px] bg-blue-600 text-white font-mono px-1.5 py-0.5 rounded">
+                            {familyGroup.inviteCode}
+                          </span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsProfileMenuOpen(false);
                           onOpenProfileModal();
                         }}
                         className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition-colors text-left"
@@ -240,6 +266,24 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </div>
                 )}
               </div>
+
+              {/* Cloud Sync Quick Indicator (Desktop) */}
+              <button
+                type="button"
+                onClick={onOpenFamilyConnectModal}
+                title={familyGroup ? `Grup Keluarga: ${familyGroup.name} (${familyGroup.inviteCode})` : 'Hubungkan dengan akun keluarga di HP lain'}
+                className={`hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all ${
+                  familyGroup
+                    ? 'bg-blue-50/80 border-blue-200 text-blue-800 shadow-2xs'
+                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <Cloud className={`w-3.5 h-3.5 ${familyGroup ? 'text-blue-600' : 'text-slate-400'}`} />
+                <span>{familyGroup ? familyGroup.name : 'Hubungkan Keluarga'}</span>
+                {familyGroup ? (
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                ) : null}
+              </button>
 
             </div>
 
@@ -312,6 +356,23 @@ export const Navbar: React.FC<NavbarProps> = ({
               >
                 <Plus className="w-4 h-4 stroke-[3]" />
                 <span>Tambah Obat</span>
+              </button>
+
+              {/* Mobile Cloud Sync Button */}
+              <button
+                type="button"
+                onClick={onOpenFamilyConnectModal}
+                title={familyGroup ? `Grup: ${familyGroup.name} (${familyGroup.inviteCode})` : 'Hubungkan Akun Keluarga'}
+                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex lg:hidden items-center justify-center shrink-0 shadow-2xs transition-transform active:scale-95 relative ${
+                  familyGroup
+                    ? 'border-blue-200 bg-blue-50 text-blue-600'
+                    : 'border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100'
+                }`}
+              >
+                <Cloud className="w-4 h-4" />
+                {familyGroup && (
+                  <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white" />
+                )}
               </button>
 
               {/* Mobile Profile Trigger Button */}

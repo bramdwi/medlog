@@ -11,7 +11,9 @@ import {
   Moon,
   Users,
   Tag,
-  ChevronRight
+  ChevronRight,
+  MessageCircle,
+  Share2
 } from 'lucide-react';
 import { ScheduledDoseItem, Medication, DoseSchedule, DoseLog, UserProfile, MedicationCategory } from '../types';
 import { 
@@ -22,6 +24,7 @@ import {
   getTodayDateString,
   getProfileColorClasses
 } from '../utils/helpers';
+import { generateWhatsAppReminderLink } from '../utils/supabase';
 
 interface TodayScheduleProps {
   scheduledItems: ScheduledDoseItem[];
@@ -408,9 +411,26 @@ export const TodaySchedule: React.FC<TodayScheduleProps> = ({
                     </div>
 
                     {/* Action Buttons */}
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap justify-end">
                       {isPending && (
                         <>
+                          <a
+                            href={generateWhatsAppReminderLink(
+                              medProfile?.name || 'Keluarga',
+                              medication.name,
+                              medication.dosage,
+                              scheduledTime,
+                              mealMeta.label
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={`Kirim Pengingat WhatsApp ke ${medProfile?.name || 'Keluarga'}`}
+                            className="p-2 rounded-xl text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors inline-flex items-center gap-1 text-xs font-bold"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">Ingatkan</span>
+                          </a>
+
                           <button
                             type="button"
                             onClick={() => handleOpenSkipModal(item)}
@@ -423,7 +443,7 @@ export const TodaySchedule: React.FC<TodayScheduleProps> = ({
                           <button
                             type="button"
                             onClick={() => onTakeDose(item)}
-                            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-bold rounded-xl shadow-xs transition-colors focus:ring-4 focus:ring-blue-100"
+                            className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-bold rounded-xl shadow-xs transition-colors focus:ring-4 focus:ring-blue-100"
                           >
                             Konfirmasi
                           </button>

@@ -16,8 +16,31 @@ export type MealInstruction =
   | 'perut_kosong' 
   | 'bebas';
 
+export interface FamilyGroup {
+  id: string;
+  name: string;
+  inviteCode: string; // e.g. "MED-8891"
+  createdAt: string;
+  updatedAt?: string;
+  membersCount?: number;
+}
+
+export type CloudSyncStatus = 'offline' | 'connecting' | 'synced' | 'syncing' | 'error';
+
+export interface CaregiverNudge {
+  id: string;
+  familyId: string;
+  senderName: string;
+  targetProfileName: string;
+  medicationName: string;
+  scheduledTime: string;
+  message: string;
+  sentAt: string;
+}
+
 export interface UserProfile {
   id: string;
+  familyId?: string;
   name: string;
   relationship: string; // e.g. "Saya", "Ibu", "Ayah", "Anak", "Kakek/Nenek", "Pasangan", "Lainnya"
   age?: number;
@@ -30,6 +53,7 @@ export interface UserProfile {
 
 export interface MedicationCategory {
   id: string;
+  familyId?: string;
   name: string;
   description?: string;
   color: string; // blue, emerald, amber, rose, purple, teal, indigo
@@ -40,6 +64,7 @@ export interface MedicationCategory {
 
 export interface Medication {
   id: string;
+  familyId?: string;
   profileId: string; // Foreign key to UserProfile
   categoryId?: string; // Foreign key to MedicationCategory
   name: string;
@@ -61,6 +86,7 @@ export interface Medication {
 
 export interface DoseSchedule {
   id: string;
+  familyId?: string;
   medicationId: string;
   time: string; // "HH:mm" e.g. "08:00"
   daysOfWeek: number[]; // [0,1,2,3,4,5,6] empty = everyday
@@ -72,6 +98,7 @@ export type DoseStatus = 'taken' | 'skipped' | 'missed' | 'pending';
 
 export interface DoseLog {
   id: string;
+  familyId?: string;
   profileId?: string; // Associated UserProfile
   medicationId: string;
   scheduleId?: string;
@@ -86,6 +113,7 @@ export interface DoseLog {
 
 export interface StockTransaction {
   id: string;
+  familyId?: string;
   medicationId: string;
   date: string; // ISO string
   type: 'consumed' | 'refill' | 'adjustment' | 'expired';

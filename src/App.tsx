@@ -12,7 +12,9 @@ import {
   NotificationSettings, 
   ScheduledDoseItem,
   UserProfile,
-  MedicationCategory
+  MedicationCategory,
+  FamilyGroup,
+  CloudSyncStatus
 } from './types';
 import { 
   loadMedications, 
@@ -30,7 +32,9 @@ import {
   loadActiveProfileId,
   saveActiveProfileId,
   loadCategories,
-  saveCategories
+  saveCategories,
+  loadFamilyGroup,
+  saveFamilyGroup
 } from './utils/storage';
 import { 
   getTodayDateString, 
@@ -39,6 +43,12 @@ import {
 } from './utils/helpers';
 import { sound } from './utils/audio';
 import { sendMedicationNotification } from './utils/notification';
+import { 
+  uploadFamilyData, 
+  downloadFamilyDataByCode, 
+  broadcastFamilyEvent,
+  getSupabaseClient 
+} from './utils/supabase';
 
 import { Navbar } from './components/Navbar';
 import { StockAlertBanner } from './components/StockAlertBanner';
@@ -49,8 +59,14 @@ import { MedicationModal } from './components/MedicationModal';
 import { ActiveReminderModal } from './components/ActiveReminderModal';
 import { ProfileModal } from './components/ProfileModal';
 import { CategoryModal } from './components/CategoryModal';
+import { FamilyConnectModal } from './components/FamilyConnectModal';
 
 export default function App() {
+  // Family Group & Cloud Sync state
+  const [familyGroup, setFamilyGroup] = useState<FamilyGroup | null>(() => loadFamilyGroup());
+  const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>(() => loadFamilyGroup() ? 'synced' : 'offline');
+  const [isFamilyConnectModalOpen, setIsFamilyConnectModalOpen] = useState(false);
+
   // Profiles & Categories state
   const [profiles, setProfiles] = useState<UserProfile[]>(() => loadProfiles());
   const [activeProfileId, setActiveProfileId] = useState<string>(() => loadActiveProfileId());
@@ -106,6 +122,102 @@ export default function App() {
   useEffect(() => {
     saveSettings(settings);
   }, [settings]);
+
+  useEffect(() => {
+    saveFamilyGroup(familyGroup);
+  }, [familyGroup]);
+
+  // Family Group Cloud Actions
+  const handleCreateFamily = async (familyName: string, inviteCode: string) => {
+    const newGroup: FamilyGroup = {
+      id: `fam-${Date.now()}`,
+      name: familyName,
+      inviteCode,
+      createdAt: new Date().toISOString(),
+    };
+
+    setFamilyGroup(newGroup);
+    setSyncStatus('syncing');
+
+    await uploadFamilyData({
+      familyGroup: newGroup,
+      profiles,
+      categories,
+      medications,
+      schedules,
+      logs,
+      stockTransactions,
+      updatedAt: new Date().toISOString(),
+    });
+
+    setSyncStatus('synced');
+  };
+
+  const handleJoinFamily = async (inviteCode: string): Promise<boolean> => {
+    setSyncStatus('syncing');
+    const cloudData = await downloadFamilyDataByCode(inviteCode);
+    if (!cloudData) {
+      setSyncStatus('error');
+      return false;
+    }
+
+    // Replace local state with downloaded family dataset
+    setFamilyGroup(cloudData.familyGroup);
+    if (cloudData.profiles?.length) setProfiles(cloudData.profiles);
+    if (cloudData.categories?.length) setCategories(cloudData.categories);
+    if (cloudData.medications) setMedications(cloudData.medications);
+    if (cloudData.schedules) setSchedules(cloudData.schedules);
+    if (cloudData.logs) setLogs(cloudData.logs);
+    if (cloudData.stockTransactions) setStockTransactions(cloudData.stockTransactions);
+    if (cloudData.profiles?.[0]?.id) setActiveProfileId(cloudData.profiles[0].id);
+
+    setSyncStatus('synced');
+    return true;
+  };
+
+  const handleLeaveFamily = () => {
+    setFamilyGroup(null);
+    saveFamilyGroup(null);
+    setSyncStatus('offline');
+  };
+
+  const handleManualSync = async () => {
+    if (!familyGroup) return;
+    setSyncStatus('syncing');
+    await uploadFamilyData({
+      familyGroup,
+      profiles,
+      categories,
+      medications,
+      schedules,
+      logs,
+      stockTransactions,
+      updatedAt: new Date().toISOString(),
+    });
+    setSyncStatus('synced');
+  };
+
+  // Realtime Family Broadcast Event Listener
+  useEffect(() => {
+    if (!familyGroup) return;
+
+    const handleCustomEvent = (e: any) => {
+      if (e.detail?.familyCode === familyGroup.inviteCode) {
+        // Silently pull fresh state in background
+        downloadFamilyDataByCode(familyGroup.inviteCode).then(fresh => {
+          if (fresh) {
+            if (fresh.logs) setLogs(fresh.logs);
+            if (fresh.medications) setMedications(fresh.medications);
+            if (fresh.profiles) setProfiles(fresh.profiles);
+            if (fresh.schedules) setSchedules(fresh.schedules);
+          }
+        });
+      }
+    };
+
+    window.addEventListener('medlog-family-event', handleCustomEvent);
+    return () => window.removeEventListener('medlog-family-event', handleCustomEvent);
+  }, [familyGroup]);
 
   // Build today's schedule items list
   const todayStr = getTodayDateString();
@@ -251,12 +363,19 @@ export default function App() {
     };
     setStockTransactions(prev => [newTx, ...prev]);
 
-    // 4. Effects: sound & confetti
+    // 4. Effects: sound & confetti & family sync broadcast
     if (settings.soundEnabled) {
       sound.playSuccessChime();
     }
     triggerConfetti();
-  }, [activeProfileId, settings.soundEnabled]);
+
+    if (familyGroup) {
+      broadcastFamilyEvent(familyGroup.inviteCode, 'dose_taken', {
+        profileId: item.medication.profileId,
+        medicationName: item.medication.name,
+      });
+    }
+  }, [activeProfileId, settings.soundEnabled, familyGroup]);
 
   // Skip Scheduled Dose Handler
   const handleSkipDose = useCallback((item: ScheduledDoseItem, reason: string) => {
@@ -280,7 +399,15 @@ export default function App() {
       );
       return [newLog, ...filtered];
     });
-  }, [activeProfileId]);
+
+    if (familyGroup) {
+      broadcastFamilyEvent(familyGroup.inviteCode, 'dose_skipped', {
+        profileId: item.medication.profileId,
+        medicationName: item.medication.name,
+        reason,
+      });
+    }
+  }, [activeProfileId, familyGroup]);
 
   // Reset dose status back to pending
   const handleResetDose = useCallback((item: ScheduledDoseItem) => {
@@ -571,6 +698,9 @@ export default function App() {
         onSelectProfile={setActiveProfileId}
         onOpenProfileModal={() => setIsProfileModalOpen(true)}
         onOpenCategoryModal={() => setIsCategoryModalOpen(true)}
+        familyGroup={familyGroup}
+        syncStatus={syncStatus}
+        onOpenFamilyConnectModal={() => setIsFamilyConnectModalOpen(true)}
       />
 
       {/* Low Stock Urgent Notification Banner */}
@@ -685,6 +815,19 @@ export default function App() {
         medications={medications}
         onSaveCategory={handleSaveCategory}
         onDeleteCategory={handleDeleteCategory}
+      />
+
+      {/* Family Cloud Connect Modal */}
+      <FamilyConnectModal
+        isOpen={isFamilyConnectModalOpen}
+        onClose={() => setIsFamilyConnectModalOpen(false)}
+        familyGroup={familyGroup}
+        syncStatus={syncStatus}
+        profiles={profiles}
+        onCreateFamily={handleCreateFamily}
+        onJoinFamily={handleJoinFamily}
+        onLeaveFamily={handleLeaveFamily}
+        onManualSync={handleManualSync}
       />
 
     </div>
