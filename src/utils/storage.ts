@@ -11,6 +11,7 @@ import {
 
 const STORAGE_KEYS = {
   FAMILY_GROUP: 'meditrack_family_group_v2',
+  STANDALONE_MODE: 'meditrack_standalone_mode_v2',
   PROFILES: 'meditrack_profiles_v2',
   ACTIVE_PROFILE_ID: 'meditrack_active_profile_id_v2',
   CATEGORIES: 'meditrack_categories_v2',
@@ -257,4 +258,17 @@ export function loadSettings(): NotificationSettings {
 
 export function saveSettings(settings: NotificationSettings) {
   localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+}
+
+// Standalone Mode (Solo usage without family group)
+export function loadStandaloneMode(): boolean {
+  return localStorage.getItem(STORAGE_KEYS.STANDALONE_MODE) === 'true';
+}
+
+export function saveStandaloneMode(enabled: boolean) {
+  if (enabled) {
+    localStorage.setItem(STORAGE_KEYS.STANDALONE_MODE, 'true');
+  } else {
+    localStorage.removeItem(STORAGE_KEYS.STANDALONE_MODE);
+  }
 }

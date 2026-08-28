@@ -34,7 +34,9 @@ import {
   loadCategories,
   saveCategories,
   loadFamilyGroup,
-  saveFamilyGroup
+  saveFamilyGroup,
+  loadStandaloneMode,
+  saveStandaloneMode
 } from './utils/storage';
 import { 
   getTodayDateString, 
@@ -63,10 +65,12 @@ import { ProfileModal } from './components/ProfileModal';
 import { CategoryModal } from './components/CategoryModal';
 import { FamilyConnectModal } from './components/FamilyConnectModal';
 import { InstallPwaModal } from './components/InstallPwaModal';
+import { WelcomeGateway } from './components/WelcomeGateway';
 
 export default function App() {
   // Family Group & Cloud Sync state
   const [familyGroup, setFamilyGroup] = useState<FamilyGroup | null>(() => loadFamilyGroup());
+  const [isStandaloneMode, setIsStandaloneMode] = useState<boolean>(() => loadStandaloneMode());
   const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>(() => loadFamilyGroup() ? 'synced' : 'offline');
   const [isFamilyConnectModalOpen, setIsFamilyConnectModalOpen] = useState(false);
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
@@ -206,6 +210,8 @@ export default function App() {
     };
 
     setFamilyGroup(newGroup);
+    setIsStandaloneMode(false);
+    saveStandaloneMode(false);
     setSyncStatus('syncing');
 
     const payload: FamilySyncData = {
@@ -234,6 +240,8 @@ export default function App() {
 
     // Replace local state with downloaded family dataset
     setFamilyGroup(cloudData.familyGroup);
+    setIsStandaloneMode(false);
+    saveStandaloneMode(false);
     applyCloudData(cloudData);
     if (cloudData.profiles?.[0]?.id) setActiveProfileId(cloudData.profiles[0].id);
 
@@ -244,6 +252,8 @@ export default function App() {
   const handleLeaveFamily = () => {
     setFamilyGroup(null);
     saveFamilyGroup(null);
+    setIsStandaloneMode(false);
+    saveStandaloneMode(false);
     setSyncStatus('offline');
   };
 
@@ -780,6 +790,20 @@ export default function App() {
     setEditingMedication(null);
     setIsAddModalOpen(true);
   }, []);
+
+  // If user hasn't joined/created a family group yet and hasn't skipped to standalone mode
+  if (!familyGroup && !isStandaloneMode) {
+    return (
+      <WelcomeGateway
+        onCreateFamily={handleCreateFamily}
+        onJoinFamily={handleJoinFamily}
+        onSkipStandalone={() => {
+          setIsStandaloneMode(true);
+          saveStandaloneMode(true);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col selection:bg-blue-600 selection:text-white font-sans text-slate-800 antialiased">
