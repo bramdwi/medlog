@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Download, X, Smartphone, Share, PlusSquare, Check, Sparkles } from 'lucide-react';
+import { MedLogLogo } from './MedLogLogo';
 
 interface InstallPwaModalProps {
   isOpen: boolean;
@@ -62,9 +63,7 @@ export const InstallPwaModal: React.FC<InstallPwaModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div className="flex items-center space-x-3">
-            <div className="w-11 h-11 rounded-2xl bg-blue-600 flex items-center justify-center text-white shadow-md">
-              <Smartphone className="w-6 h-6" />
-            </div>
+            <MedLogLogo className="w-11 h-11 shrink-0 drop-shadow-xs" />
             <div>
               <h2 className="text-base font-extrabold text-slate-900">
                 Install MedLog ke HP

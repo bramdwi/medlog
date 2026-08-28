@@ -12,6 +12,7 @@ import {
   Settings2
 } from 'lucide-react';
 import { generateFamilyInviteCode, loadSupabaseConfig, saveSupabaseConfig } from '../utils/supabase';
+import { MedLogLogo } from './MedLogLogo';
 
 interface WelcomeGatewayProps {
   onCreateFamily: (familyName: string, inviteCode: string) => Promise<void>;
@@ -99,10 +100,8 @@ export const WelcomeGateway: React.FC<WelcomeGatewayProps> = ({
     <div className="min-h-screen bg-slate-100/90 flex flex-col justify-center items-center p-4 sm:p-6 py-12 selection:bg-blue-600 selection:text-white">
       
       {/* Brand Header */}
-      <div className="text-center mb-6 space-y-2 max-w-md animate-in fade-in slide-in-from-top-4 duration-300">
-        <div className="w-14 h-14 bg-blue-600 rounded-2xl flex items-center justify-center text-white shadow-xl shadow-blue-500/20 mx-auto">
-          <Smartphone className="w-7 h-7" />
-        </div>
+      <div className="text-center mb-6 space-y-2.5 max-w-md animate-in fade-in slide-in-from-top-4 duration-300">
+        <MedLogLogo className="w-16 h-16 mx-auto drop-shadow-xl hover:scale-105 transition-transform" />
         <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
           MedLog
         </h1>

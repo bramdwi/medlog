@@ -21,6 +21,7 @@ import { NotificationSettings, UserProfile, FamilyGroup, CloudSyncStatus } from 
 import { sound } from '../utils/audio';
 import { getNotificationPermission, requestNotificationPermission, sendMedicationNotification } from '../utils/notification';
 import { getProfileColorClasses } from '../utils/helpers';
+import { MedLogLogo } from './MedLogLogo';
 
 interface NavbarProps {
   activeTab: 'schedule' | 'medications' | 'history';
@@ -146,9 +147,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 className="flex items-center space-x-2.5 sm:space-x-3 cursor-pointer group shrink-0" 
                 onClick={() => setActiveTab('schedule')}
               >
-                <div className="w-9 h-9 sm:w-10 sm:h-10 bg-blue-600 rounded-xl flex items-center justify-center text-white font-bold text-lg sm:text-xl shadow-xs group-hover:bg-blue-700 transition-colors">
-                  M
-                </div>
+                <MedLogLogo className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 drop-shadow-xs group-hover:scale-105 transition-transform" />
                 <div>
                   <div className="flex items-center space-x-1.5">
                     <span className="text-lg sm:text-xl font-bold tracking-tight text-slate-800">MedLog</span>
