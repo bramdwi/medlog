@@ -1,0 +1,6 @@
+{
+  "name": "Pengingat & Manajemen Obat",
+  "description": "Aplikasi manajemen jadwal minum obat, notifikasi pengingat otomatis, pelacakan stok obat, dan riwayat dosis harian.",
+  "requestFramePermissions": ["notifications"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
