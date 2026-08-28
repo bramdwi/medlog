@@ -123,12 +123,16 @@ export async function uploadFamilyData(data: FamilySyncData): Promise<boolean> {
         }, { onConflict: 'invite_code' });
 
       if (error) {
-        console.warn('Supabase sync warning:', error.message);
-      } else {
-        return true;
+        console.error('Supabase sync error:', error);
+        if (error.code === 'PGRST205' || error.message?.includes('does not exist')) {
+          throw new Error('Tabel database "family_sync_vault" belum dibuat di Supabase. Silakan jalankan script SQL di dashboard Supabase Anda.');
+        }
+        throw new Error(`Gagal menyimpan ke cloud Supabase: ${error.message}`);
       }
-    } catch (err) {
-      console.warn('Supabase upload exception:', err);
+      return true;
+    } catch (err: any) {
+      console.error('Supabase upload exception:', err);
+      throw err;
     }
   }
 
@@ -151,11 +155,24 @@ export async function downloadFamilyDataByCode(inviteCode: string): Promise<Fami
         .eq('invite_code', cleanCode)
         .single();
 
-      if (!error && data?.payload) {
+      if (error) {
+        if (error.code === 'PGRST205' || error.message?.includes('does not exist')) {
+          throw new Error('Tabel database "family_sync_vault" belum dibuat di Supabase. Silakan jalankan script SQL di dashboard Supabase Anda.');
+        }
+        if (error.code === 'PGRST116') {
+          // Row not found
+          console.info('Invite code not found in Supabase:', cleanCode);
+        } else {
+          console.warn('Supabase fetch error:', error);
+        }
+      } else if (data?.payload) {
         return data.payload as FamilySyncData;
       }
-    } catch (err) {
+    } catch (err: any) {
       console.warn('Supabase fetch error:', err);
+      if (err?.message?.includes('family_sync_vault')) {
+        throw err;
+      }
     }
   }
 
