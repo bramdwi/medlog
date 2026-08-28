@@ -60,12 +60,14 @@ import { ActiveReminderModal } from './components/ActiveReminderModal';
 import { ProfileModal } from './components/ProfileModal';
 import { CategoryModal } from './components/CategoryModal';
 import { FamilyConnectModal } from './components/FamilyConnectModal';
+import { InstallPwaModal } from './components/InstallPwaModal';
 
 export default function App() {
   // Family Group & Cloud Sync state
   const [familyGroup, setFamilyGroup] = useState<FamilyGroup | null>(() => loadFamilyGroup());
   const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>(() => loadFamilyGroup() ? 'synced' : 'offline');
   const [isFamilyConnectModalOpen, setIsFamilyConnectModalOpen] = useState(false);
+  const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
 
   // Profiles & Categories state
   const [profiles, setProfiles] = useState<UserProfile[]>(() => loadProfiles());
@@ -701,6 +703,7 @@ export default function App() {
         familyGroup={familyGroup}
         syncStatus={syncStatus}
         onOpenFamilyConnectModal={() => setIsFamilyConnectModalOpen(true)}
+        onOpenInstallModal={() => setIsInstallModalOpen(true)}
       />
 
       {/* Low Stock Urgent Notification Banner */}
@@ -828,6 +831,12 @@ export default function App() {
         onJoinFamily={handleJoinFamily}
         onLeaveFamily={handleLeaveFamily}
         onManualSync={handleManualSync}
+      />
+
+      {/* PWA Install Modal */}
+      <InstallPwaModal
+        isOpen={isInstallModalOpen}
+        onClose={() => setIsInstallModalOpen(false)}
       />
 
     </div>

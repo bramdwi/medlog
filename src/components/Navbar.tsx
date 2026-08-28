@@ -14,7 +14,8 @@ import {
   Pill,
   BarChart3,
   Cloud,
-  Share2
+  Share2,
+  Smartphone
 } from 'lucide-react';
 import { NotificationSettings, UserProfile, FamilyGroup, CloudSyncStatus } from '../types';
 import { sound } from '../utils/audio';
@@ -37,6 +38,7 @@ interface NavbarProps {
   familyGroup: FamilyGroup | null;
   syncStatus: CloudSyncStatus;
   onOpenFamilyConnectModal: () => void;
+  onOpenInstallModal?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -55,6 +57,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   familyGroup,
   syncStatus,
   onOpenFamilyConnectModal,
+  onOpenInstallModal,
 }) => {
   const [currentTime, setCurrentTime] = useState<string>('');
   const [currentDate, setCurrentDate] = useState<string>('');
@@ -262,6 +265,19 @@ export const Navbar: React.FC<NavbarProps> = ({
                         <Tag className="w-4 h-4 text-blue-600" />
                         <span>Kelola Kategori Obat</span>
                       </button>
+                      {onOpenInstallModal && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsProfileMenuOpen(false);
+                            onOpenInstallModal();
+                          }}
+                          className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition-colors text-left"
+                        >
+                          <Smartphone className="w-4 h-4 text-emerald-600" />
+                          <span>Install MedLog ke HP</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}
