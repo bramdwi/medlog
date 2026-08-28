@@ -170,14 +170,13 @@ export const HistoryAnalytics: React.FC<HistoryAnalyticsProps> = ({
               key={p.id}
               type="button"
               onClick={() => setSelectedProfileScope(p.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all ${
                 selectedProfileScope === p.id
                   ? 'bg-blue-600 text-white shadow-2xs'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
-              <span>{p.avatarEmoji || 'U'}</span>
-              <span>{p.name}</span>
+              {p.name}
             </button>
           ))}
         </div>
@@ -368,15 +367,13 @@ export const HistoryAnalytics: React.FC<HistoryAnalyticsProps> = ({
                         {/* Member & Category Badges */}
                         <div className="flex items-center gap-1.5 text-[10px] flex-wrap">
                           {profile && (
-                            <span className={`font-bold px-1.5 py-0.2 rounded border flex items-center gap-1 ${profileStyle?.bg}`}>
-                              <span>{profile.avatarEmoji || 'U'}</span>
-                              <span>{profile.name}</span>
+                            <span className={`font-bold px-1.5 py-0.2 rounded border ${profileStyle?.bg}`}>
+                              {profile.name}
                             </span>
                           )}
                           {category && (
-                            <span className="font-semibold text-slate-600 bg-slate-100 px-1.5 py-0.2 rounded flex items-center gap-1">
-                              <span>{category.iconEmoji || 'Tag'}</span>
-                              <span>{category.name}</span>
+                            <span className="font-semibold text-slate-600 bg-slate-100 px-1.5 py-0.2 rounded">
+                              {category.name}
                             </span>
                           )}
                         </div>

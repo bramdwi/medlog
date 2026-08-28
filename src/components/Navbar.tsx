@@ -156,11 +156,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
-                  className="flex items-center gap-2.5 px-3 py-1.5 rounded-2xl border border-slate-200 hover:border-blue-300 hover:bg-slate-50 transition-all text-left group"
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-2xl border border-slate-200 hover:border-blue-300 hover:bg-slate-50 transition-all text-left group"
                 >
-                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold border ${activeProfileStyling.bg} shadow-2xs`}>
-                    {activeProfile.avatarEmoji || 'M'}
-                  </div>
                   <div className="min-w-0 pr-1">
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs font-bold text-slate-800 truncate max-w-[120px]">
@@ -192,7 +189,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <div className="max-h-56 overflow-y-auto space-y-1 py-1">
                       {profiles.map(p => {
                         const isSel = p.id === activeProfileId;
-                        const st = getProfileColorClasses(p.avatarColor || 'blue');
                         return (
                           <button
                             key={p.id}
@@ -207,14 +203,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                                 : 'hover:bg-slate-50 text-slate-700 font-medium'
                             }`}
                           >
-                            <div className="flex items-center space-x-2.5 min-w-0">
-                              <span className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold border ${st.bg}`}>
-                                {p.avatarEmoji || 'U'}
-                              </span>
-                              <div className="text-left truncate">
-                                <p className="truncate leading-tight font-bold">{p.name}</p>
-                                <p className="text-[10px] text-slate-400 font-normal">{p.relationship}</p>
-                              </div>
+                            <div className="text-left truncate min-w-0">
+                              <p className="truncate leading-tight font-bold">{p.name}</p>
+                              <p className="text-[10px] text-slate-400 font-normal">{p.relationship}</p>
                             </div>
                             {isSel && <span className="text-blue-600 text-xs font-bold">Aktif</span>}
                           </button>
@@ -328,9 +319,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                 type="button"
                 onClick={onOpenProfileModal}
                 title={`Profil Aktif: ${activeProfile.name} (${activeProfile.relationship}) - Kelola`}
-                className={`w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl border flex items-center justify-center text-xs sm:text-sm font-bold shrink-0 shadow-2xs transition-transform active:scale-95 ${activeProfileStyling.bg}`}
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 flex items-center justify-center text-slate-700 shrink-0 shadow-2xs transition-transform active:scale-95"
               >
-                {activeProfile.avatarEmoji || 'M'}
+                <Users className="w-4 h-4 text-blue-600" />
               </button>
 
             </div>

@@ -235,7 +235,7 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
                 >
                   {profiles.map(p => (
                     <option key={p.id} value={p.id}>
-                      {p.avatarEmoji || 'U'} {p.name} ({p.relationship})
+                      {p.name} ({p.relationship})
                     </option>
                   ))}
                 </select>
@@ -267,7 +267,7 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
                   <option value="">-- Tanpa Kategori Khusus --</option>
                   {categories.map(c => (
                     <option key={c.id} value={c.id}>
-                      {c.iconEmoji || 'Tag'} {c.name}
+                      {c.name}
                     </option>
                   ))}
                 </select>

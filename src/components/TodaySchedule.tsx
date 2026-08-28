@@ -151,9 +151,6 @@ export const TodaySchedule: React.FC<TodayScheduleProps> = ({
             
             {/* Active Profile Info */}
             <div className="flex items-center space-x-3.5">
-              <div className={`w-12 h-12 rounded-2xl border flex items-center justify-center text-2xl shadow-2xs ${activeProfileStyle.bg}`}>
-                {activeProfile.avatarEmoji || 'M'}
-              </div>
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="text-lg font-extrabold text-slate-900 leading-tight">
@@ -216,7 +213,6 @@ export const TodaySchedule: React.FC<TodayScheduleProps> = ({
             </span>
             {profiles.map(p => {
               const isSel = p.id === activeProfileId;
-              const style = getProfileColorClasses(p.avatarColor || 'blue');
               const medCount = scheduledItems.filter(i => i.medication.profileId === p.id).length;
 
               return (
@@ -224,13 +220,12 @@ export const TodaySchedule: React.FC<TodayScheduleProps> = ({
                   key={p.id}
                   type="button"
                   onClick={() => onSelectProfile(p.id)}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all ${
                     isSel 
                       ? 'bg-blue-600 text-white shadow-xs scale-102' 
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                   }`}
                 >
-                  <span>{p.avatarEmoji || 'U'}</span>
                   <span>{p.name}</span>
                   <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
                     isSel ? 'bg-white/30 text-white' : 'bg-slate-200 text-slate-700'
@@ -336,15 +331,13 @@ export const TodaySchedule: React.FC<TodayScheduleProps> = ({
                       {/* Member profile badge + Category badge */}
                       <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
                         {medProfile && (
-                          <span className={`font-bold px-2 py-0.5 rounded-md border flex items-center gap-1 ${profileTheme?.bg}`}>
-                            <span>{medProfile.avatarEmoji || 'U'}</span>
-                            <span>{medProfile.name}</span>
+                          <span className={`font-bold px-2 py-0.5 rounded-md border ${profileTheme?.bg}`}>
+                            {medProfile.name}
                           </span>
                         )}
                         {medCategory && (
-                          <span className="font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md flex items-center gap-1">
-                            <span>{medCategory.iconEmoji || 'Tag'}</span>
-                            <span>{medCategory.name}</span>
+                          <span className="font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
+                            {medCategory.name}
                           </span>
                         )}
                         {schedule.label && (

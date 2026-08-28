@@ -187,15 +187,13 @@ export const MedicationList: React.FC<MedicationListProps> = ({
           {/* Profile & Category Header Badge */}
           <div className="flex items-center justify-between gap-1 text-[11px] pb-1 border-b border-slate-100">
             {profile && (
-              <span className={`flex items-center gap-1 font-bold px-2 py-0.5 rounded-md border ${profileColor?.bg}`}>
-                <span>{profile.avatarEmoji || 'U'}</span>
-                <span>{profile.name}</span>
+              <span className={`font-bold px-2 py-0.5 rounded-md border ${profileColor?.bg}`}>
+                {profile.name}
               </span>
             )}
             {category && (
-              <span className="text-slate-500 font-semibold truncate max-w-[140px] flex items-center gap-1">
-                <span>{category.iconEmoji || 'Tag'}</span>
-                <span className="truncate">{category.name}</span>
+              <span className="text-slate-500 font-semibold truncate max-w-[140px]">
+                {category.name}
               </span>
             )}
           </div>
@@ -551,7 +549,6 @@ export const MedicationList: React.FC<MedicationListProps> = ({
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                 }`}
               >
-                <span>{c.iconEmoji || 'Tag'}</span>
                 <span>{c.name}</span>
                 <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
                   selectedCategoryFilter === c.id ? 'bg-white/30 text-white' : 'bg-slate-200 text-slate-700'
@@ -568,9 +565,6 @@ export const MedicationList: React.FC<MedicationListProps> = ({
       {/* Main Medication Display */}
       {filteredMeds.length === 0 ? (
         <div className="bg-white rounded-2xl p-12 border border-slate-200 shadow-xs text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto text-xl font-bold">
-            Obat
-          </div>
           <h3 className="text-base font-bold text-slate-800">
             Tidak Ditemukan Obat yang Sesuai
           </h3>
@@ -612,9 +606,6 @@ export const MedicationList: React.FC<MedicationListProps> = ({
                   className="p-4 bg-slate-50/80 hover:bg-slate-100/70 cursor-pointer border-b border-slate-200 flex items-center justify-between transition-colors select-none"
                 >
                   <div className="flex items-center space-x-3">
-                    <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-lg shadow-2xs">
-                      {category.iconEmoji || 'Tag'}
-                    </div>
                     <div>
                       <div className="flex items-center gap-2">
                         <h3 className="text-sm font-extrabold text-slate-900">

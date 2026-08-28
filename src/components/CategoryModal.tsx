@@ -12,7 +12,6 @@ interface CategoryModalProps {
   onDeleteCategory: (categoryId: string) => void;
 }
 
-const EMOJI_OPTIONS = ['Heart', 'Herb', 'Shield', 'Pill', 'Bolt', 'Blood', 'Band', 'Eye', 'Lab', 'Dr', 'Tooth', 'Baby', 'Elder', 'Star', 'Lung', 'Brain'];
 const COLOR_OPTIONS = [
   { id: 'blue', name: 'Biru' },
   { id: 'rose', name: 'Merah / Rose' },
@@ -38,7 +37,6 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [color, setColor] = useState('blue');
-  const [iconEmoji, setIconEmoji] = useState('Pill');
   const [error, setError] = useState<string | null>(null);
 
   if (!isOpen) return null;
@@ -48,7 +46,6 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
     setName('');
     setDescription('');
     setColor('blue');
-    setIconEmoji('Pill');
     setError(null);
     setIsCreating(true);
   };
@@ -58,7 +55,6 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
     setName(cat.name);
     setDescription(cat.description || '');
     setColor(cat.color || 'blue');
-    setIconEmoji(cat.iconEmoji || 'Pill');
     setError(null);
     setIsCreating(true);
   };
@@ -81,7 +77,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
       name: name.trim(),
       description: description.trim(),
       color,
-      iconEmoji,
+      iconEmoji: editingCategory?.iconEmoji || 'Tag',
       isCustom: editingCategory ? editingCategory.isCustom : true,
       createdAt: editingCategory?.createdAt || new Date().toISOString(),
     };
@@ -102,14 +98,9 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
         
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-200">
-          <div className="flex items-center space-x-2.5">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 text-lg font-bold">
-              Tag
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-slate-800">Kelola Kategori Obat</h2>
-              <p className="text-xs text-slate-500">Kelompokkan obat berdasarkan jenis, fungsi, atau terapi klinis.</p>
-            </div>
+          <div>
+            <h2 className="text-lg font-bold text-slate-800">Kelola Kategori Obat</h2>
+            <p className="text-xs text-slate-500">Kelompokkan obat berdasarkan jenis, fungsi, atau terapi klinis.</p>
           </div>
           <button
             type="button"
@@ -153,46 +144,23 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Contoh: Suplemen Mata, Obat Darurat Lambung..."
+                placeholder="Contoh: Obat Rutin Pagi, Suplemen Sendi..."
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-hidden bg-white"
               />
             </div>
 
-            {/* Deskripsi Kategori */}
+            {/* Deskripsi */}
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Deskripsi Singkat (Opsional)
+                Deskripsi / Keterangan (Opsional)
               </label>
-              <input
-                type="text"
+              <textarea
+                rows={2}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Contoh: Digunakan saat kambuh atau perjalanan jauh"
                 className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-hidden bg-white"
               />
-            </div>
-
-            {/* Ikon Emoji Picker */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Pilih Ikon Label
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {EMOJI_OPTIONS.map((emoji) => (
-                  <button
-                    key={emoji}
-                    type="button"
-                    onClick={() => setIconEmoji(emoji)}
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center text-base transition-all ${
-                      iconEmoji === emoji
-                        ? 'bg-blue-600 text-white shadow-xs scale-110'
-                        : 'bg-white border border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    {emoji}
-                  </button>
-                ))}
-              </div>
             </div>
 
             {/* Warna Tag */}
@@ -208,13 +176,13 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
                       key={c.id}
                       type="button"
                       onClick={() => setColor(c.id)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 ${
                         color === c.id
-                          ? `${theme.badge} border-2 ${theme.ring} shadow-xs font-bold`
-                          : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
-                      }`}
+                          ? 'ring-2 ring-blue-600 font-bold shadow-xs bg-white'
+                          : 'opacity-70 hover:opacity-100 bg-slate-50'
+                      } ${theme.badge}`}
                     >
-                      <span className={`w-2.5 h-2.5 rounded-full ${theme.bg}`} />
+                      <span className={`w-2.5 h-2.5 rounded-full ${theme.solidBg}`} />
                       <span>{c.name}</span>
                     </button>
                   );
@@ -243,10 +211,10 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
         ) : (
           <div className="space-y-4">
             
-            {/* Add Button */}
+            {/* Top Action */}
             <div className="flex items-center justify-between">
               <div className="text-xs text-slate-500 font-medium">
-                Total <strong>{categories.length} Kategori</strong> terdaftar
+                Total <strong>{categories.length} Kategori</strong>
               </div>
               <button
                 type="button"
@@ -254,7 +222,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
                 className="flex items-center gap-1.5 px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Tambah Kategori Baru</span>
+                <span>Kategori Baru</span>
               </button>
             </div>
 
@@ -269,30 +237,25 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
                     key={cat.id}
                     className="p-3.5 rounded-xl border border-slate-200 hover:border-blue-200 bg-white flex items-center justify-between gap-3 transition-colors shadow-2xs"
                   >
-                    <div className="flex items-start space-x-3 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-lg shrink-0 border border-slate-200/80">
-                        {cat.iconEmoji || 'Pill'}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h4 className="text-sm font-bold text-slate-900 truncate">
-                            {cat.name}
-                          </h4>
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${theme.badge}`}>
-                            {count} Obat
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h4 className="text-sm font-bold text-slate-900 truncate">
+                          {cat.name}
+                        </h4>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${theme.badge}`}>
+                          {count} Obat
+                        </span>
+                        {cat.isCustom && (
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200">
+                            Kustom
                           </span>
-                          {cat.isCustom && (
-                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200">
-                              Kustom
-                            </span>
-                          )}
-                        </div>
-                        {cat.description && (
-                          <p className="text-xs text-slate-500 truncate mt-0.5">
-                            {cat.description}
-                          </p>
                         )}
                       </div>
+                      {cat.description && (
+                        <p className="text-xs text-slate-500 truncate mt-0.5">
+                          {cat.description}
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex items-center space-x-1 shrink-0">

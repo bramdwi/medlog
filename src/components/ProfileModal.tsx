@@ -24,8 +24,6 @@ const RELATIONSHIP_OPTIONS = [
   'Lainnya',
 ];
 
-const EMOJI_AVATARS = ['M', 'F', 'GM', 'GF', 'B', 'G', 'Baby', 'HF', 'BM', 'Dr', 'U'];
-
 const COLOR_OPTIONS = [
   { id: 'blue', name: 'Biru' },
   { id: 'purple', name: 'Ungu' },
@@ -54,7 +52,6 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const [relationship, setRelationship] = useState(RELATIONSHIP_OPTIONS[0]);
   const [age, setAge] = useState<string>('');
   const [avatarColor, setAvatarColor] = useState('blue');
-  const [avatarEmoji, setAvatarEmoji] = useState('M');
   const [medicalNotes, setMedicalNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -66,7 +63,6 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     setRelationship(RELATIONSHIP_OPTIONS[1] || 'Anggota Keluarga');
     setAge('');
     setAvatarColor('purple');
-    setAvatarEmoji('F');
     setMedicalNotes('');
     setError(null);
     setIsCreating(true);
@@ -78,7 +74,6 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     setRelationship(p.relationship);
     setAge(p.age ? String(p.age) : '');
     setAvatarColor(p.avatarColor || 'blue');
-    setAvatarEmoji(p.avatarEmoji || 'M');
     setMedicalNotes(p.medicalNotes || '');
     setError(null);
     setIsCreating(true);
@@ -103,7 +98,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
       relationship: relationship.trim(),
       age: age ? parseInt(age, 10) : undefined,
       avatarColor,
-      avatarEmoji,
+      avatarEmoji: editingProfile?.avatarEmoji || 'M',
       medicalNotes: medicalNotes.trim(),
       isPrimary: editingProfile ? editingProfile.isPrimary : profiles.length === 0,
       createdAt: editingProfile?.createdAt || new Date().toISOString(),
@@ -125,14 +120,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-200">
-          <div className="flex items-center space-x-2.5">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 text-lg font-bold">
-              Keluarga
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-slate-800">Profil Anggota Keluarga</h2>
-              <p className="text-xs text-slate-500">Kelola profil dan jadwal minum obat masing-masing anggota keluarga.</p>
-            </div>
+          <div>
+            <h2 className="text-lg font-bold text-slate-800">Profil Anggota Keluarga</h2>
+            <p className="text-xs text-slate-500">Kelola profil dan jadwal minum obat masing-masing anggota keluarga.</p>
           </div>
           <button
             type="button"
@@ -215,10 +205,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 />
               </div>
 
-              {/* Warna Profil */}
+              {/* Warna Aksen Profil */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Warna Profil
+                  Warna Label Profil
                 </label>
                 <div className="flex flex-wrap gap-1.5 pt-0.5">
                   {COLOR_OPTIONS.map((c) => {
@@ -238,29 +228,6 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     );
                   })}
                 </div>
-              </div>
-            </div>
-
-            {/* Avatar Emoji Selector */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Ikon Avatar
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {EMOJI_AVATARS.map((emoji) => (
-                  <button
-                    key={emoji}
-                    type="button"
-                    onClick={() => setAvatarEmoji(emoji)}
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center text-base transition-all ${
-                      avatarEmoji === emoji
-                        ? 'bg-blue-600 text-white shadow-xs scale-110'
-                        : 'bg-white border border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    {emoji}
-                  </button>
-                ))}
               </div>
             </div>
 
@@ -318,7 +285,6 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             <div className="max-h-[380px] overflow-y-auto space-y-2.5 pr-1">
               {profiles.map((p) => {
                 const isCurrentActive = p.id === activeProfileId;
-                const styling = getProfileColorClasses(p.avatarColor || 'blue');
                 const medCount = getMedCountForProfile(p.id);
 
                 return (
@@ -331,37 +297,31 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start space-x-3 min-w-0">
-                        <div className={`w-11 h-11 rounded-2xl flex items-center justify-center text-xl shrink-0 border ${styling.bg} shadow-2xs`}>
-                          {p.avatarEmoji || 'U'}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h4 className="text-sm font-extrabold text-slate-900 truncate">
+                            {p.name}
+                          </h4>
+                          {isCurrentActive && (
+                            <span className="flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-600 text-white">
+                              <UserCheck className="w-3 h-3" />
+                              Profil Aktif
+                            </span>
+                          )}
+                          <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
+                            {p.relationship} {p.age ? `(${p.age} th)` : ''}
+                          </span>
                         </div>
 
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h4 className="text-sm font-extrabold text-slate-900 truncate">
-                              {p.name}
-                            </h4>
-                            {isCurrentActive && (
-                              <span className="flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-600 text-white">
-                                <UserCheck className="w-3 h-3" />
-                                Profil Aktif
-                              </span>
-                            )}
-                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
-                              {p.relationship} {p.age ? `(${p.age} th)` : ''}
+                        <div className="flex items-center gap-3 mt-1.5 text-xs text-slate-500 flex-wrap">
+                          <span className="font-semibold text-slate-700">
+                            {medCount} Obat Terdaftar
+                          </span>
+                          {p.medicalNotes && (
+                            <span className="text-[11px] text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 truncate max-w-[280px]">
+                              {p.medicalNotes}
                             </span>
-                          </div>
-
-                          <div className="flex items-center gap-3 mt-1.5 text-xs text-slate-500 flex-wrap">
-                            <span className="font-semibold text-slate-700">
-                              {medCount} Obat Terdaftar
-                            </span>
-                            {p.medicalNotes && (
-                              <span className="text-[11px] text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 truncate max-w-[280px]">
-                                {p.medicalNotes}
-                              </span>
-                            )}
-                          </div>
+                          )}
                         </div>
                       </div>
 
