@@ -190,11 +190,11 @@ export async function downloadFamilyDataByCode(inviteCode: string): Promise<Fami
 }
 
 /**
- * Broadcast Realtime Event to all family members
+ * Broadcast Realtime Event and Data to all family members
  */
 export function broadcastFamilyEvent(
   familyCode: string, 
-  event: 'dose_taken' | 'dose_skipped' | 'medicine_updated' | 'caregiver_nudge',
+  event: 'dose_taken' | 'dose_skipped' | 'medicine_updated' | 'caregiver_nudge' | 'family_update',
   payload: any
 ) {
   const client = getSupabaseClient();
@@ -202,7 +202,7 @@ export function broadcastFamilyEvent(
 
   if (client) {
     try {
-      const channel = client.channel(`family-${cleanCode}`);
+      const channel = client.channel(`family-room-${cleanCode}`);
       channel.send({
         type: 'broadcast',
         event,
@@ -221,6 +221,85 @@ export function broadcastFamilyEvent(
     window.dispatchEvent(new CustomEvent('medlog-family-event', {
       detail: { event, payload, familyCode: cleanCode }
     }));
+  }
+}
+
+/**
+ * Subscribe to realtime updates for a family group
+ */
+export function subscribeToFamilyUpdates(
+  inviteCode: string,
+  onUpdate: (data: FamilySyncData) => void
+): () => void {
+  const client = getSupabaseClient();
+  const cleanCode = inviteCode.trim().toUpperCase();
+
+  if (!client) {
+    // Fallback: local window listener
+    const localHandler = (e: any) => {
+      if (e.detail?.familyCode === cleanCode) {
+        downloadFamilyDataByCode(cleanCode).then(fresh => {
+          if (fresh) onUpdate(fresh);
+        });
+      }
+    };
+    window.addEventListener('medlog-family-event', localHandler);
+    return () => window.removeEventListener('medlog-family-event', localHandler);
+  }
+
+  try {
+    const channel = client.channel(`family-room-${cleanCode}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'family_sync_vault',
+          filter: `invite_code=eq.${cleanCode}`,
+        },
+        (payload: any) => {
+          if (payload?.new?.payload) {
+            onUpdate(payload.new.payload as FamilySyncData);
+          } else {
+            downloadFamilyDataByCode(cleanCode).then(fresh => {
+              if (fresh) onUpdate(fresh);
+            });
+          }
+        }
+      )
+      .on(
+        'broadcast',
+        { event: 'family_update' },
+        (payload: any) => {
+          if (payload?.payload?.data) {
+            onUpdate(payload.payload.data as FamilySyncData);
+          } else {
+            downloadFamilyDataByCode(cleanCode).then(fresh => {
+              if (fresh) onUpdate(fresh);
+            });
+          }
+        }
+      )
+      .subscribe((status) => {
+        console.log(`[Supabase Realtime] Connected to family-room-${cleanCode}, status:`, status);
+      });
+
+    const localHandler = (e: any) => {
+      if (e.detail?.familyCode === cleanCode) {
+        downloadFamilyDataByCode(cleanCode).then(fresh => {
+          if (fresh) onUpdate(fresh);
+        });
+      }
+    };
+    window.addEventListener('medlog-family-event', localHandler);
+
+    return () => {
+      window.removeEventListener('medlog-family-event', localHandler);
+      client.removeChannel(channel);
+    };
+  } catch (err) {
+    console.warn('Realtime subscription error:', err);
+    return () => {};
   }
 }
 

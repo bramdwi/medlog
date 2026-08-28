@@ -47,6 +47,8 @@ import {
   uploadFamilyData, 
   downloadFamilyDataByCode, 
   broadcastFamilyEvent,
+  subscribeToFamilyUpdates,
+  FamilySyncData,
   getSupabaseClient 
 } from './utils/supabase';
 
@@ -68,6 +70,10 @@ export default function App() {
   const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>(() => loadFamilyGroup() ? 'synced' : 'offline');
   const [isFamilyConnectModalOpen, setIsFamilyConnectModalOpen] = useState(false);
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
+
+  // Sync ref to prevent infinite echo loops
+  const isIncomingSyncRef = React.useRef(false);
+  const uploadTimeoutRef = React.useRef<any>(null);
 
   // Profiles & Categories state
   const [profiles, setProfiles] = useState<UserProfile[]>(() => loadProfiles());
@@ -92,7 +98,20 @@ export default function App() {
   const [activeReminderDose, setActiveReminderDose] = useState<ScheduledDoseItem | null>(null);
   const [notifiedSlots, setNotifiedSlots] = useState<Set<string>>(new Set());
 
-  // Synchronize state changes to localStorage
+  // Helper to apply incoming cloud state
+  const applyCloudData = useCallback((fresh: FamilySyncData) => {
+    if (!fresh) return;
+    isIncomingSyncRef.current = true;
+    if (fresh.profiles && fresh.profiles.length > 0) setProfiles(fresh.profiles);
+    if (fresh.categories && fresh.categories.length > 0) setCategories(fresh.categories);
+    if (fresh.medications) setMedications(fresh.medications);
+    if (fresh.schedules) setSchedules(fresh.schedules);
+    if (fresh.logs) setLogs(fresh.logs);
+    if (fresh.stockTransactions) setStockTransactions(fresh.stockTransactions);
+    setSyncStatus('synced');
+  }, []);
+
+  // Synchronize state changes to localStorage and Auto-Upload to Cloud
   useEffect(() => {
     saveProfiles(profiles);
   }, [profiles]);
@@ -129,6 +148,81 @@ export default function App() {
     saveFamilyGroup(familyGroup);
   }, [familyGroup]);
 
+  // Continuous Auto-Sync effect whenever data changes
+  useEffect(() => {
+    if (!familyGroup) return;
+
+    if (isIncomingSyncRef.current) {
+      isIncomingSyncRef.current = false;
+      return;
+    }
+
+    if (uploadTimeoutRef.current) {
+      clearTimeout(uploadTimeoutRef.current);
+    }
+
+    uploadTimeoutRef.current = setTimeout(async () => {
+      setSyncStatus('syncing');
+      const payload: FamilySyncData = {
+        familyGroup,
+        profiles,
+        categories,
+        medications,
+        schedules,
+        logs,
+        stockTransactions,
+        updatedAt: new Date().toISOString(),
+      };
+
+      try {
+        await uploadFamilyData(payload);
+        broadcastFamilyEvent(familyGroup.inviteCode, 'family_update', { data: payload });
+        setSyncStatus('synced');
+      } catch (err) {
+        console.warn('Auto-sync error:', err);
+        setSyncStatus('error');
+      }
+    }, 500);
+
+    return () => {
+      if (uploadTimeoutRef.current) clearTimeout(uploadTimeoutRef.current);
+    };
+  }, [profiles, categories, medications, schedules, logs, stockTransactions, familyGroup]);
+
+  // Realtime Subscription & Initial Fetch on Mount
+  useEffect(() => {
+    if (!familyGroup) {
+      setSyncStatus('offline');
+      return;
+    }
+
+    // 1. Fetch fresh data immediately when loading app
+    downloadFamilyDataByCode(familyGroup.inviteCode)
+      .then(fresh => {
+        if (fresh) applyCloudData(fresh);
+      })
+      .catch(e => console.warn('Initial cloud sync fetch failed:', e));
+
+    // 2. Realtime WebSocket listener
+    const unsubscribe = subscribeToFamilyUpdates(familyGroup.inviteCode, (fresh) => {
+      applyCloudData(fresh);
+    });
+
+    // 3. Heartbeat polling every 10 seconds for ultra reliability on mobile
+    const heartbeat = setInterval(() => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        downloadFamilyDataByCode(familyGroup.inviteCode).then(fresh => {
+          if (fresh) applyCloudData(fresh);
+        });
+      }
+    }, 10000);
+
+    return () => {
+      unsubscribe();
+      clearInterval(heartbeat);
+    };
+  }, [familyGroup?.inviteCode, applyCloudData]);
+
   // Family Group Cloud Actions
   const handleCreateFamily = async (familyName: string, inviteCode: string) => {
     const newGroup: FamilyGroup = {
@@ -141,7 +235,7 @@ export default function App() {
     setFamilyGroup(newGroup);
     setSyncStatus('syncing');
 
-    await uploadFamilyData({
+    const payload: FamilySyncData = {
       familyGroup: newGroup,
       profiles,
       categories,
@@ -150,8 +244,10 @@ export default function App() {
       logs,
       stockTransactions,
       updatedAt: new Date().toISOString(),
-    });
+    };
 
+    await uploadFamilyData(payload);
+    broadcastFamilyEvent(inviteCode, 'family_update', { data: payload });
     setSyncStatus('synced');
   };
 
@@ -165,12 +261,7 @@ export default function App() {
 
     // Replace local state with downloaded family dataset
     setFamilyGroup(cloudData.familyGroup);
-    if (cloudData.profiles?.length) setProfiles(cloudData.profiles);
-    if (cloudData.categories?.length) setCategories(cloudData.categories);
-    if (cloudData.medications) setMedications(cloudData.medications);
-    if (cloudData.schedules) setSchedules(cloudData.schedules);
-    if (cloudData.logs) setLogs(cloudData.logs);
-    if (cloudData.stockTransactions) setStockTransactions(cloudData.stockTransactions);
+    applyCloudData(cloudData);
     if (cloudData.profiles?.[0]?.id) setActiveProfileId(cloudData.profiles[0].id);
 
     setSyncStatus('synced');
@@ -186,40 +277,26 @@ export default function App() {
   const handleManualSync = async () => {
     if (!familyGroup) return;
     setSyncStatus('syncing');
-    await uploadFamilyData({
-      familyGroup,
-      profiles,
-      categories,
-      medications,
-      schedules,
-      logs,
-      stockTransactions,
-      updatedAt: new Date().toISOString(),
-    });
+    
+    // First download latest from cloud
+    const cloudData = await downloadFamilyDataByCode(familyGroup.inviteCode);
+    if (cloudData) {
+      applyCloudData(cloudData);
+    } else {
+      // If not yet present, upload local data
+      await uploadFamilyData({
+        familyGroup,
+        profiles,
+        categories,
+        medications,
+        schedules,
+        logs,
+        stockTransactions,
+        updatedAt: new Date().toISOString(),
+      });
+    }
     setSyncStatus('synced');
   };
-
-  // Realtime Family Broadcast Event Listener
-  useEffect(() => {
-    if (!familyGroup) return;
-
-    const handleCustomEvent = (e: any) => {
-      if (e.detail?.familyCode === familyGroup.inviteCode) {
-        // Silently pull fresh state in background
-        downloadFamilyDataByCode(familyGroup.inviteCode).then(fresh => {
-          if (fresh) {
-            if (fresh.logs) setLogs(fresh.logs);
-            if (fresh.medications) setMedications(fresh.medications);
-            if (fresh.profiles) setProfiles(fresh.profiles);
-            if (fresh.schedules) setSchedules(fresh.schedules);
-          }
-        });
-      }
-    };
-
-    window.addEventListener('medlog-family-event', handleCustomEvent);
-    return () => window.removeEventListener('medlog-family-event', handleCustomEvent);
-  }, [familyGroup]);
 
   // Build today's schedule items list
   const todayStr = getTodayDateString();
